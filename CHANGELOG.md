@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.5.2 — 2026-12-10
+
+### Fixed
+
+- **0.5.1 could give an artist a new internal key** when Jellyfin knew it under a slightly different
+  name and had a MusicBrainz id for it. The artist then lost its Want it, Ignore and Unfollow decisions
+  at the next refresh. The key no longer changes: the scan only adds the Jellyfin id. If you installed
+  0.5.1 and ran a refresh, restore your database backup taken before the install. If you did not run a
+  refresh, nothing is lost.
+
 ## 0.5.1 — 2026-12-10
 
 ### Fixed

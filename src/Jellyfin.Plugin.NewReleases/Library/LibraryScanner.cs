@@ -55,8 +55,11 @@ public sealed class LibraryScanner
             }
 
             var items = found.OrderBy(a => a.Id).Cast<MusicArtist?>().DefaultIfEmpty(null).ToList(); // no item: one snapshot with the empty id, as before
-            var firstMbid = ProviderId(items[0], MetadataProvider.MusicBrainzArtist) ?? albumMbid;
-            var baseKey = firstMbid ?? "name:" + TitleNormalizer.NormalizeName(group.Key);
+            // The key and the MusicBrainz id keep their old rule: the exact-name item's id, else the albums', else the name. Finding an
+            // item by a looser name sets the Jellyfin id only, so stored decisions and Unfollow stay under the same key (FR-005).
+            var exactItem = artistItems.FirstOrDefault(a => string.Equals(a.Name, group.Key, StringComparison.OrdinalIgnoreCase));
+            var keyMbid = ProviderId(exactItem, MetadataProvider.MusicBrainzArtist) ?? albumMbid;
+            var baseKey = keyMbid ?? "name:" + TitleNormalizer.NormalizeName(group.Key);
             var libraryIds = group.SelectMany(x => _library.GetCollectionFolders(x.Album)).Select(folder => folder.Id).Distinct().ToArray();
             var snapshots = group.Select(x => SnapshotAlbum(x.Album)).ToArray();
             foreach (var item in items)
@@ -65,7 +68,7 @@ public sealed class LibraryScanner
                     item == items[0] ? baseKey : baseKey + "#" + item!.Id.ToString("D"),
                     item?.Id ?? Guid.Empty,
                     item?.Name ?? group.Key,
-                    ProviderId(item, MetadataProvider.MusicBrainzArtist) ?? albumMbid,
+                    keyMbid,
                     libraryIds,
                     snapshots));
             }
