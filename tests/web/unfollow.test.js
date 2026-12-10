@@ -24,7 +24,7 @@ async function loadedView(answer = () => ({ items: [], hasStoredReleases: true }
 }
 
 /** The artist button of a row as a browser builds it from the markup the view writes: a button carrying `data-artist-*`. */
-function artistButton({ id = '6f3a9c1d7b0e4f2a8c5d1e9b3a7f6c04', name = 'Chromatics', action = 'Unfollow' } = {}) {
+function artistButton({ id = '1', name = 'Chromatics', action = 'Unfollow' } = {}) {
     const button = new FakeElement('artist-button');
     button.tagName = 'BUTTON';
     button.setAttribute('data-artist-action', action);
@@ -58,7 +58,7 @@ test('011 FR-013: the button reads Unfollow, or Follow when the artist is alread
 
     assert.match(artistLineOf(panel, 104), /data-artist-action="Follow"[^>]*aria-label="Follow Desire">Follow</);
     assert.match(artistLineOf(panel, 101), /data-artist-action="Unfollow"[^>]*aria-label="Unfollow Chromatics">Unfollow</);
-    assert.match(artistLineOf(panel, 101), /data-artist-id="6f3a9c1d7b0e4f2a8c5d1e9b3a7f6c04"/);
+    assert.match(artistLineOf(panel, 101), /data-artist-id="1"/);
 });
 
 for (const action of ['Unfollow', 'Follow']) {
@@ -71,7 +71,7 @@ for (const action of ['Unfollow', 'Follow']) {
         await settled();
 
         assert.deepEqual(requests.slice(before), [
-            `POST Plugins/NewReleases/Artists/6f3a9c1d7b0e4f2a8c5d1e9b3a7f6c04/${action}`,
+            `POST Plugins/NewReleases/Artists/1/${action}`,
             'GET Plugins/NewReleases/Releases',
         ]);
         assert.equal(confirmed, 0);
@@ -141,10 +141,10 @@ test('011: Follow in the Unfollowed artists tab posts Follow, reloads that tab a
     await settled();
     const before = requests.length;
 
-    document.getElementById('nr-panel').listeners.click[0]({ target: artistButton({ id: 'b21e7d4a9f3c48d6a0e5b8c2f7d1a930', name: 'Desire', action: 'Follow' }) });
+    document.getElementById('nr-panel').listeners.click[0]({ target: artistButton({ id: '2', name: 'Desire', action: 'Follow' }) });
     await settled();
 
-    assert.deepEqual(requests.slice(before), ['POST Plugins/NewReleases/Artists/b21e7d4a9f3c48d6a0e5b8c2f7d1a930/Follow', 'GET Plugins/NewReleases/Artists/Unfollowed']);
+    assert.deepEqual(requests.slice(before), ['POST Plugins/NewReleases/Artists/2/Follow', 'GET Plugins/NewReleases/Artists/Unfollowed']);
     assert.equal(document.getElementById('nr-tab-unfollowed').getAttribute('aria-selected'), 'true');
     assert.equal(document.getElementById('nr-announce').textContent, 'Followed Desire');
 });

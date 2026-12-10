@@ -87,7 +87,8 @@ public sealed record ListedRelease(
     ComparedEdition? ComparedEdition,
     IReadOnlyList<SourceLink> Sources,
     Decision? Archived,
-    bool ArtistUnfollowed = false);
+    bool ArtistUnfollowed = false,
+    long ArtistId = 0);
 
 public sealed record SourceLink(string Source, string Url, string SourceReleaseId);
 

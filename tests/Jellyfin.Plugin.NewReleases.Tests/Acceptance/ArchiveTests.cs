@@ -196,7 +196,7 @@ public sealed class ArchiveTests : IAsyncLifetime
         Scenario();
         _rig.DeezerAlbum(3, "Alive 2007", Alive2007);
         await _rig.RunAsync();
-        var daftPunk = (await _rig.ListAsync()).Items.First().ArtistJellyfinId;
+        var daftPunk = (await _rig.ListAsync()).Items.First().ArtistId;
         var controller = _rig.ControllerFor(AcceptanceRig.Alice);
         await controller.WantItAsync(await IdOf("Alive 2007"), CancellationToken.None);
         await controller.IgnoreAsync(await IdOf("Human After All"), CancellationToken.None);
@@ -230,7 +230,7 @@ public sealed class ArchiveTests : IAsyncLifetime
     {
         Scenario();
         await _rig.RunAsync();
-        var daftPunk = (await _rig.ListAsync()).Items.First().ArtistJellyfinId;
+        var daftPunk = (await _rig.ListAsync()).Items.First().ArtistId;
         var controller = _rig.ControllerFor(AcceptanceRig.Alice);
         await controller.UnfollowAsync(daftPunk, CancellationToken.None);
 

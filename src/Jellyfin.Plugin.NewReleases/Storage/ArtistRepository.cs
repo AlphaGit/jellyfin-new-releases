@@ -263,17 +263,6 @@ public sealed class ArtistRepository
 
     public Task<IReadOnlyList<LibraryArtist>> GetAllAsync(CancellationToken ct) => QueryArtistsAsync("ORDER BY name", ct);
 
-    /// <summary>The library artist with this Jellyfin id, or null. The page and the Follow and Unfollow routes name an artist by it (spec 011 R4).</summary>
-    public async Task<LibraryArtist?> GetByJellyfinIdAsync(Guid jellyfinId, CancellationToken ct)
-    {
-        await using var connection = await _db.OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, artist_key, jellyfin_id, name, mbid, library_ids, album_count, last_refreshed_at FROM library_artist WHERE jellyfin_id = @jellyfinId LIMIT 1";
-        command.Parameters.AddWithValue("@jellyfinId", jellyfinId.ToString("D"));
-        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        return await reader.ReadAsync(ct).ConfigureAwait(false) ? ReadArtist(reader) : null;
-    }
-
     public async Task<LibraryArtist?> GetByIdAsync(long id, CancellationToken ct)
         => (await QueryArtistsAsync($"WHERE id = {id}", ct).ConfigureAwait(false)).FirstOrDefault();
 

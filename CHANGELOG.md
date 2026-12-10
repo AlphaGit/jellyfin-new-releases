@@ -3,6 +3,20 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Fixed
+
+- **Artists whose name differs slightly between your albums and Jellyfin.** An artist such as
+  "Alex Ubago" (Jellyfin: "Álex Ubago") or "blink-182" (Jellyfin uses a different hyphen) was stored
+  without its Jellyfin id. Its name on the page linked nowhere, and Unfollow acted on a different
+  artist. The scan now finds the right Jellyfin artist, and the next refresh corrects artists stored
+  earlier without changing their releases, decisions or Unfollow. When Jellyfin holds two artists
+  with the same name, both are listed.
+- Unfollow and Follow now name the artist by the plugin's own artist id, so two artists can no longer
+  be confused. The routes are `POST Artists/{artistId}/Unfollow` and `.../Follow`, and each artist in
+  the list response carries `artistId`.
+
 ## 0.5.0 — 2026-11-15
 
 ### Added

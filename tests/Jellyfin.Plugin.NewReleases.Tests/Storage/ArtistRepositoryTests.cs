@@ -25,6 +25,24 @@ public sealed class ArtistRepositoryTests : IAsyncLifetime
             libraries.Length == 0 ? [LibraryA] : libraries,
             Enumerable.Range(1, albums).Select(i => new LibraryAlbumSnapshot(Guid.NewGuid(), $"Album {i}", $"album {i}", null, null, [])).ToArray());
 
+    /// <summary>Spec 012 FR-004, FR-005: a later scan that finds the real Jellyfin id rewrites the id and keeps the row, its Releases and its Unfollow.</summary>
+    [Fact]
+    public async Task UpsertAsync_ARealJellyfinIdReplacesTheEmptyOne_AndKeepsTheRowTheReleasesAndTheUnfollow()
+    {
+        var empty = Artist("name:alex ubago", "Alex Ubago") with { JellyfinId = Guid.Empty };
+        var id = await _db.Artists.UpsertAsync(empty, CancellationToken.None);
+        await _db.Releases.UpsertFromSourceAsync(id, "musicbrainz", new CatalogueItem("rg-1", "Sirope", "https://musicbrainz.org/release-group/x", ReleaseType.Album, [], "2013-01-01"), 1, DateTimeOffset.UnixEpoch, CancellationToken.None);
+        await _db.Unfollowed.SetAsync(empty.ArtistKey, Guid.NewGuid(), DateTimeOffset.UnixEpoch, CancellationToken.None);
+        var real = Guid.NewGuid();
+
+        var again = await _db.Artists.UpsertAsync(empty with { JellyfinId = real }, CancellationToken.None);
+
+        Assert.Equal(id, again);
+        Assert.Equal(real.ToString("D"), await _db.ScalarAsync<string>("SELECT jellyfin_id FROM library_artist"));
+        Assert.Equal(1L, await _db.ScalarAsync<long>("SELECT count(*) FROM release"));
+        Assert.Equal([empty.ArtistKey], await _db.Unfollowed.GetKeysAsync(CancellationToken.None));
+    }
+
     [Fact]
     public async Task UpsertAsync_SameKeyKeepsIdAndUpdatesFields()
     {
@@ -39,18 +57,6 @@ public sealed class ArtistRepositoryTests : IAsyncLifetime
         Assert.Equal("056e4f3e-d505-4dad-8ec1-d04f521cbb56", stored.Mbid);
         Assert.Equal([LibraryA, LibraryB], stored.LibraryIds);
         Assert.Equal(3, stored.AlbumCount);
-    }
-
-    [Fact]
-    public async Task GetByJellyfinIdAsync_FindsAnUpsertedArtist_AndReturnsNullForAnUnknownId()
-    {
-        var snapshot = Artist("name:blur", "Blur");
-        await _db.Artists.UpsertAsync(snapshot, CancellationToken.None);
-
-        var found = await _db.Artists.GetByJellyfinIdAsync(snapshot.JellyfinId, CancellationToken.None);
-
-        Assert.Equal("name:blur", found?.ArtistKey);
-        Assert.Null(await _db.Artists.GetByJellyfinIdAsync(Guid.NewGuid(), CancellationToken.None));
     }
 
     [Fact]

@@ -60,9 +60,11 @@ selection", which is correct.
 
 ## R4. Identifying the artist on the wire
 
-**Decision**: Routes take the artist's `jellyfinId`, as the page already has it on every row
-(`artistJellyfinId`) and in `GET Artists`. The controller maps it to the stored artist with a
-new `ArtistRepository.GetByJellyfinIdAsync` and uses that row's `ArtistKey` for storage.
+**Decision**: Routes take the stored artist id (`library_artist.id`, a number), sent as `artistId` on every
+list row and in `GET Artists` and `GET Artists/Unfollowed`. The controller loads the artist with
+`ArtistRepository.GetByIdAsync` and uses that row's `ArtistKey` for storage.
+The Jellyfin id is not used: an artist with no Jellyfin artist item is stored with an empty id, shared by
+all such artists, so it cannot name one artist.
 
 **Rationale**: the page never sees `artist_key`. Release actions use the numeric Release `id`
 the same way and resolve the key server-side.
@@ -83,7 +85,7 @@ filtered by `access.CanSee(a.LibraryIds)`, ordered by name. An unfollowed artist
 **Rationale**: FR-010 asks for name and link only, sorted, no counts, no filter. The existing
 shape already carries both. No new DTO.
 
-**Route shape**: `Artists/Unfollowed` is a literal segment and `Artists/{jellyfinId}/Unfollow`
+**Route shape**: `Artists/Unfollowed` is a literal segment and `Artists/{artistId}/Unfollow`
 has a different shape, so they do not clash. `GET Artists` keeps its meaning (FR-016).
 
 ## R6. Admin counts and the reset action

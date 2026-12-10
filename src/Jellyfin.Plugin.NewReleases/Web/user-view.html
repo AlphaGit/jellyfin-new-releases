@@ -193,7 +193,7 @@
                 var html = '<article class="nr-row" data-id="' + item.id + '" data-title="' + esc(item.title) + '">';
                 html += cover(item.covers);
                 html += '<div><div class="nr-title">' + esc(item.title) + '</div>';
-                html += '<div class="nr-artist"><a href="' + artistLink(item) + '">' + esc(item.artistName) + '</a>' + artistButton(item.artistJellyfinId, item.artistName, item.artistUnfollowed) + '</div>';
+                html += '<div class="nr-artist"><a href="' + artistLink(item) + '">' + esc(item.artistName) + '</a>' + artistButton(item.artistId, item.artistName, item.artistUnfollowed) + '</div>';
                 html += '<div class="nr-meta"><span class="nr-badge">' + esc(item.type) + '</span>';
                 html += '<span>' + (item.date ? esc(item.date) : 'Undated') + '</span>';
                 html += '<span class="nr-badge nr-badge-state" role="status">' + (item.state === 'Upcoming' ? 'Upcoming, not yet released' : esc(item.state)) + '</span>';
@@ -257,7 +257,7 @@
                 var html = '<div class="nr-list">';
                 data.items.forEach(function (a) {
                     html += '<article class="nr-artist-row"><div class="nr-title"><a href="' + artistLink({ artistJellyfinId: a.jellyfinId }) + '">' + esc(a.name) + '</a></div>' +
-                        artistButton(a.jellyfinId, a.name, true) + '</article>';
+                        artistButton(a.artistId, a.name, true) + '</article>';
                 });
                 panel.innerHTML = html + '</div>';
             }

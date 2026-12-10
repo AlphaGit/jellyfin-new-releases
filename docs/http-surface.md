@@ -93,8 +93,8 @@ or an assumed deployment sub-path.
 | `GET` | `Plugins/NewReleases/Artists` | `ReleasesController` | `ArtistsResponse` |
 | `GET` | `Plugins/NewReleases/Artists/Unfollowed` | `ReleasesController` | `ArtistsResponse` |
 | `GET` | `Plugins/NewReleases/Status` | `ReleasesController` | `StatusResponse` |
-| `POST` | `Plugins/NewReleases/Artists/{jellyfinId:guid}/Unfollow` | `ReleasesController` | none (204) |
-| `POST` | `Plugins/NewReleases/Artists/{jellyfinId:guid}/Follow` | `ReleasesController` | none (204) |
+| `POST` | `Plugins/NewReleases/Artists/{artistId:long}/Unfollow` | `ReleasesController` | none (204) |
+| `POST` | `Plugins/NewReleases/Artists/{artistId:long}/Follow` | `ReleasesController` | none (204) |
 | `POST` | `Plugins/NewReleases/Releases/{id:long}/Ignore` | `ReleasesController` | none (204) |
 | `POST` | `Plugins/NewReleases/Releases/{id:long}/HaveIt` | `ReleasesController` | none (204) |
 | `POST` | `Plugins/NewReleases/Releases/{id:long}/Restore` | `ReleasesController` | none (204) |

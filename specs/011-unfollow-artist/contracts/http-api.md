@@ -4,20 +4,20 @@ Amends `specs/001-track-new-releases/contracts/http-api.md` and the 010 amendmen
 field naming follow [docs/http-surface.md](../../../docs/http-surface.md): PascalCase
 concatenated segments, no `api` segment, camelCase fields. Prefix: `Plugins/NewReleases`.
 
-## POST `/Artists/{jellyfinId}/Unfollow`
+## POST `/Artists/{artistId}/Unfollow`
 
-Unfollows the library artist with that Jellyfin id, for every user.
+Unfollows the library artist with that stored artist id (`artistId`, a number), for every user.
 
 | Status | When |
 | --- | --- |
 | `204` | The artist is now unfollowed. Also when it already was. |
 | `401` | No user. |
 | `403` | The artist is only in libraries the caller may not see. |
-| `404` | No library artist has that id. |
+| `404` | No library artist has that artist id. |
 
 Changes no Release decision and no Release row.
 
-## POST `/Artists/{jellyfinId}/Follow`
+## POST `/Artists/{artistId}/Follow`
 
 Removes the Unfollow decision. Same statuses as Unfollow. `204` also when the artist was
 already followed. Changes no Release decision.
@@ -27,7 +27,7 @@ already followed. Changes no Release decision.
 The unfollowed library artists the caller may see, sorted by name.
 
 ```json
-{ "items": [ { "jellyfinId": "…", "name": "…" } ] }
+{ "items": [ { "jellyfinId": "…", "name": "…", "artistId": 1 } ] }
 ```
 
 - Same shape as `GET /Artists` (`ArtistsResponse`).

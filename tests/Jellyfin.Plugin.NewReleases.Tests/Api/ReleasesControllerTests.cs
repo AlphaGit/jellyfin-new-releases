@@ -76,6 +76,8 @@ public sealed class ReleasesControllerTests : IAsyncLifetime
         return jellyfinId;
     }
 
+    private async Task<long> ArtistIdAsync(Guid jellyfinId) => (await _db.Artists.GetAllAsync(CancellationToken.None)).Single(a => a.JellyfinId == jellyfinId).Id;
+
     private static ListResponse Ok(ActionResult<ListResponse> result) => result.Value ?? (ListResponse)((ObjectResult)result.Result!).Value!;
 
     [Fact]
@@ -502,12 +504,24 @@ public sealed class ReleasesControllerTests : IAsyncLifetime
         var artist = await SeedArtistAsync("Daft Punk", Library, ("Discovery", "2001-03-12"));
         var controller = SignedInController();
 
-        Assert.IsType<NoContentResult>(await controller.UnfollowAsync(artist, CancellationToken.None));
-        Assert.IsType<NoContentResult>(await controller.UnfollowAsync(artist, CancellationToken.None));
+        Assert.IsType<NoContentResult>(await controller.UnfollowAsync(await ArtistIdAsync(artist), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await controller.UnfollowAsync(await ArtistIdAsync(artist), CancellationToken.None));
 
         Assert.Equal(["name:daft punk"], await UnfollowedKeysAsync());
         Assert.Equal(Alice.ToString("D"), await _db.ScalarAsync<string>("SELECT user_id FROM unfollowed_artist"));
         Assert.Equal(_clock.GetUtcNow(), DateTimeOffset.Parse(await _db.ScalarAsync<string>("SELECT decided_at FROM unfollowed_artist") ?? string.Empty, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task Unfollow_NamesTheArtistByStoredId_SoArtistsSharingAnEmptyJellyfinIdStayApart()
+    {
+        var first = await _db.Artists.UpsertAsync(new LibraryArtistSnapshot("name:tatu", Guid.Empty, "Tatu", null, [Library], []), CancellationToken.None);
+        var second = await _db.Artists.UpsertAsync(new LibraryArtistSnapshot("name:alex ubago", Guid.Empty, "Alex Ubago", null, [Library], []), CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(await SignedInController().UnfollowAsync(second, CancellationToken.None));
+
+        Assert.Equal(["name:alex ubago"], await UnfollowedKeysAsync());
+        Assert.NotEqual(first, second);
     }
 
     [Fact]
@@ -516,17 +530,17 @@ public sealed class ReleasesControllerTests : IAsyncLifetime
         var hidden = await SeedArtistAsync("Justice", OtherLibrary, ("Cross", "2007-06-11"));
         var limited = Controller(Alice, ControllerContextFactory.User(Alice, allFolders: false, Library));
 
-        Assert.IsType<UnauthorizedResult>(await ControllerWithoutUser().UnfollowAsync(hidden, CancellationToken.None));
-        Assert.IsType<UnauthorizedResult>(await ControllerWithoutUser().FollowAsync(hidden, CancellationToken.None));
-        Assert.IsType<NotFoundResult>(await limited.UnfollowAsync(Guid.NewGuid(), CancellationToken.None));
-        Assert.IsType<NotFoundResult>(await limited.FollowAsync(Guid.NewGuid(), CancellationToken.None));
-        Assert.IsType<ForbidResult>(await limited.UnfollowAsync(hidden, CancellationToken.None));
-        Assert.IsType<ForbidResult>(await limited.FollowAsync(hidden, CancellationToken.None));
+        Assert.IsType<UnauthorizedResult>(await ControllerWithoutUser().UnfollowAsync(await ArtistIdAsync(hidden), CancellationToken.None));
+        Assert.IsType<UnauthorizedResult>(await ControllerWithoutUser().FollowAsync(await ArtistIdAsync(hidden), CancellationToken.None));
+        Assert.IsType<NotFoundResult>(await limited.UnfollowAsync(999_999L, CancellationToken.None));
+        Assert.IsType<NotFoundResult>(await limited.FollowAsync(999_999L, CancellationToken.None));
+        Assert.IsType<ForbidResult>(await limited.UnfollowAsync(await ArtistIdAsync(hidden), CancellationToken.None));
+        Assert.IsType<ForbidResult>(await limited.FollowAsync(await ArtistIdAsync(hidden), CancellationToken.None));
 
         Assert.Empty(await UnfollowedKeysAsync());
 
         await _db.Unfollowed.SetAsync("name:justice", Bob, _clock.GetUtcNow(), CancellationToken.None);
-        Assert.IsType<ForbidResult>(await limited.FollowAsync(hidden, CancellationToken.None));
+        Assert.IsType<ForbidResult>(await limited.FollowAsync(await ArtistIdAsync(hidden), CancellationToken.None));
         Assert.Equal(["name:justice"], await UnfollowedKeysAsync());
     }
 
@@ -541,7 +555,7 @@ public sealed class ReleasesControllerTests : IAsyncLifetime
         await alice.WantItAsync(ids["Discovery"], CancellationToken.None);
         await alice.IgnoreAsync(ids["Homework"], CancellationToken.None);
 
-        await alice.UnfollowAsync(daftPunk, CancellationToken.None);
+        await alice.UnfollowAsync(await ArtistIdAsync(daftPunk), CancellationToken.None);
 
         var list = Ok(await alice.GetReleasesAsync(cancellationToken: CancellationToken.None));
         var wanted = Ok(await alice.GetReleasesAsync(wanted: true, cancellationToken: CancellationToken.None));
@@ -565,10 +579,10 @@ public sealed class ReleasesControllerTests : IAsyncLifetime
         await alice.WantItAsync(ids["Discovery"], CancellationToken.None);
         await alice.IgnoreAsync(ids["Homework"], CancellationToken.None);
         var before = await _db.ColumnAsync<string>("SELECT artist_key || '|' || normalized_title || '|' || kind || '|' || user_id || '|' || decided_at FROM decision ORDER BY 1");
-        await alice.UnfollowAsync(daftPunk, CancellationToken.None);
+        await alice.UnfollowAsync(await ArtistIdAsync(daftPunk), CancellationToken.None);
 
-        Assert.IsType<NoContentResult>(await alice.FollowAsync(daftPunk, CancellationToken.None));
-        Assert.IsType<NoContentResult>(await alice.FollowAsync(daftPunk, CancellationToken.None)); // already followed: nothing happens
+        Assert.IsType<NoContentResult>(await alice.FollowAsync(await ArtistIdAsync(daftPunk), CancellationToken.None));
+        Assert.IsType<NoContentResult>(await alice.FollowAsync(await ArtistIdAsync(daftPunk), CancellationToken.None)); // already followed: nothing happens
 
         Assert.Empty(await UnfollowedKeysAsync());
         Assert.Equal(["Alive 2007"], Ok(await alice.GetReleasesAsync(cancellationToken: CancellationToken.None)).Items.Select(i => i.Title));
@@ -585,7 +599,7 @@ public sealed class ReleasesControllerTests : IAsyncLifetime
         var all = SignedInController();
         foreach (var artist in new[] { zed, abba, hidden })
         {
-            await all.UnfollowAsync(artist, CancellationToken.None);
+            await all.UnfollowAsync(await ArtistIdAsync(artist), CancellationToken.None);
         }
 
         await _db.Unfollowed.SetAsync("name:gone", Alice, _clock.GetUtcNow(), CancellationToken.None); // left the library
@@ -605,7 +619,7 @@ public sealed class ReleasesControllerTests : IAsyncLifetime
         var quiet = await SeedArtistAsync("Quiet", Library, ("Q1", "2020-01-01"));
         await SeedArtistAsync("Loud", Library, ("L1", "2020-01-01"));
         var controller = SignedInController();
-        await controller.UnfollowAsync(quiet, CancellationToken.None);
+        await controller.UnfollowAsync(await ArtistIdAsync(quiet), CancellationToken.None);
 
         var artists = (await controller.GetArtistsAsync(CancellationToken.None)).Value!;
 

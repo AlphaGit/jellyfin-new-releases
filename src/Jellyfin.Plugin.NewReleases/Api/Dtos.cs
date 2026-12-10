@@ -29,7 +29,8 @@ public sealed record ReleaseDto(
     IReadOnlyList<SourceLinkDto> Sources,
     ArchivedDto? Archived,
     IReadOnlyList<string> Covers,
-    bool ArtistUnfollowed);
+    bool ArtistUnfollowed,
+    long ArtistId = 0);
 
 public sealed record ComparedEditionDto(string Source, string Title);
 
@@ -37,7 +38,7 @@ public sealed record SourceLinkDto(string Source, string Url);
 
 public sealed record ArchivedDto(string Kind, DateTimeOffset DecidedAt);
 
-public sealed record ArtistDto(Guid JellyfinId, string Name);
+public sealed record ArtistDto(Guid JellyfinId, string Name, long ArtistId = 0);
 
 public sealed record ArtistsResponse(IReadOnlyList<ArtistDto> Items);
 

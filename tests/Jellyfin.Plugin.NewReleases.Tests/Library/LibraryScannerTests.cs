@@ -94,6 +94,68 @@ public class LibraryScannerTests
         Assert.Equal(["Discovery", "Homework"], artist.Albums.Select(a => a.Title).OrderBy(t => t));
     }
 
+    // ── Spec 012: find the Jellyfin artist item despite spelling differences ───────────────────
+
+    [Theory]
+    [InlineData("Alex Ubago", "Álex Ubago")] // accent
+    [InlineData("blink-182", "blink\u2010182")] // look-alike hyphen
+    [InlineData("Dr Deimos", "Dr. Deimos")] // dot
+    [InlineData("Code : Red Core", "Code _ Red Core")] // replaced characters
+    [InlineData("Laur & Team Grimoire", "Laur, Team Grimoire")] // `&` against a comma: second pass
+    [InlineData("J.Rabbit", "J. Rabbit")] // dot against dot and space: second pass
+    public void Scan_FindsTheArtistItemWhoseNameDiffersByAccentsOrPunctuation(string albumArtist, string itemName)
+    {
+        var item = _library.Artist(itemName);
+        _library.Album("Some Album", albumArtist, Library);
+
+        var artist = Assert.Single(Scan().Artists);
+
+        Assert.Equal(item.Id, artist.JellyfinId);
+    }
+
+    [Fact]
+    public void Scan_AnMbidFromTheAlbumsPicksTheItemWithThatMbid_WhateverTheNames_AndBeatsANameFit()
+    {
+        const string mbid = "056e4f3e-d505-4dad-8ec1-d04f521cbb56";
+        _library.Artist("Daft Punk"); // name fits, other identifier
+        var byMbid = _library.Artist("Daft Punk (duo)", mbid);
+        _library.Album("Discovery", "Daft Punk", Library, mbAlbumArtist: mbid);
+
+        var artist = Assert.Single(Scan().Artists);
+
+        Assert.Equal(byMbid.Id, artist.JellyfinId);
+    }
+
+    [Fact]
+    public void Scan_TwoItemsFitOneAlbumArtist_AreTwoLibraryArtists_TheLowestIdKeepsTheKey()
+    {
+        const string mbid = "d2b83114-af3e-4397-b570-10d81f1dd650";
+        var first = _library.Artist("Trans\u2010Siberian Orchestra", mbid);
+        var second = _library.Artist("Trans\u2010Siberian Orchestra", mbid);
+        _library.Album("Beethoven's Last Night", "Trans-Siberian Orchestra", Library);
+        var (low, high) = first.Id.CompareTo(second.Id) < 0 ? (first, second) : (second, first);
+
+        var artists = Scan().Artists.OrderBy(a => a.JellyfinId).ToList();
+
+        Assert.Equal([low.Id, high.Id], artists.Select(a => a.JellyfinId));
+        Assert.Equal([mbid, mbid + "#" + high.Id.ToString("D")], artists.Select(a => a.ArtistKey));
+        Assert.All(artists, a => Assert.Equal(["Beethoven's Last Night"], a.Albums.Select(x => x.Title)));
+    }
+
+    [Fact]
+    public void Scan_TwoAlbumArtistNamesFittingOneItem_StayTwoLibraryArtistsPointingAtIt()
+    {
+        var item = _library.Artist("t.A.T.u_");
+        _library.Album("200 km/h in the Wrong Lane", "t.A.T.u", Library, mbAlbumArtist: "7c20f558-d664-42bd-b6f1-81acf9dbb72d");
+        _library.Album("Dangerous and Moving", "t.A.T.u.", Library);
+
+        var artists = Scan().Artists;
+
+        Assert.Equal(2, artists.Count);
+        Assert.All(artists, a => Assert.Equal(item.Id, a.JellyfinId));
+        Assert.Equal(2, artists.Select(a => a.ArtistKey).Distinct().Count());
+    }
+
     /// <summary>`ILibraryManager.GetArtist(string)` creates the artist item when missing; a read-only scan must never call it (R6).</summary>
     [Fact]
     public void Scan_NeverCallsGetArtistByName()

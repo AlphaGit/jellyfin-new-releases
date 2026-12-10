@@ -195,7 +195,7 @@ public sealed class ReleaseRepository
                    a.artist_key, r.normalized_title, d.kind, d.user_id, d.decided_at,
                    (SELECT json_group_array(json_object('source', s.source, 'url', s.url, 'sourceReleaseId', s.source_release_id))
                       FROM (SELECT source, url, source_release_id FROM source_entry WHERE release_id = r.id ORDER BY source) AS s) AS sources,
-                   EXISTS (SELECT 1 FROM unfollowed_artist u WHERE u.artist_key = a.artist_key) AS artist_unfollowed
+                   EXISTS (SELECT 1 FROM unfollowed_artist u WHERE u.artist_key = a.artist_key) AS artist_unfollowed, a.id
             FROM release r
             JOIN library_artist a ON a.id = r.library_artist_id
             LEFT JOIN edition e ON e.id = r.compared_edition_id
@@ -275,7 +275,8 @@ public sealed class ReleaseRepository
             r.IsDBNull(11) ? null : new ComparedEdition(r.GetString(11), r.GetString(12)),
             sources,
             r.IsDBNull(15) || r.GetString(15) == nameof(DecisionKind.WantIt) ? null : new Decision(r.GetString(13), r.GetString(14), Enum.Parse<DecisionKind>(r.GetString(15)), Guid.Parse(r.GetString(16)), DateTimeOffset.Parse(r.GetString(17), CultureInfo.InvariantCulture)),
-            r.GetInt64(19) != 0);
+            r.GetInt64(19) != 0,
+            r.GetInt64(20));
     }
 
     private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);

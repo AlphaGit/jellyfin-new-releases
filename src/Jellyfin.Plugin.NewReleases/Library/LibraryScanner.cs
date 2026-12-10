@@ -32,19 +32,43 @@ public sealed class LibraryScanner
             .OfType<MusicAlbum>()
             .ToList();
 
+        // Spec 012: find the artist item of an album artist by MusicBrainz id, else by the key normalizer, else by letters and
+        // digits only. The first pass that finds any item wins; every item it finds becomes its own library artist (R2, R3).
+        var itemsByMbid = artistItems.Where(a => ProviderId(a, MetadataProvider.MusicBrainzArtist) is not null)
+            .ToLookup(a => ProviderId(a, MetadataProvider.MusicBrainzArtist)!, StringComparer.OrdinalIgnoreCase);
+        var itemsByName = artistItems.ToLookup(a => FoldKey(a.Name, TitleNormalizer.NormalizeName));
+        var itemsByLetters = artistItems.ToLookup(a => FoldKey(a.Name, LettersAndDigits));
+
         var artists = new List<LibraryArtistSnapshot>();
         foreach (var group in albums.SelectMany(album => album.AlbumArtists.Select(name => (Name: name, Album: album))).GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
         {
-            var item = artistItems.FirstOrDefault(a => string.Equals(a.Name, group.Key, StringComparison.OrdinalIgnoreCase));
-            var mbid = ProviderId(item, MetadataProvider.MusicBrainzArtist)
-                ?? group.Select(x => ProviderId(x.Album, MetadataProvider.MusicBrainzAlbumArtist)).FirstOrDefault(id => id is not null);
-            artists.Add(new LibraryArtistSnapshot(
-                mbid ?? "name:" + TitleNormalizer.NormalizeName(group.Key),
-                item?.Id ?? Guid.Empty,
-                item?.Name ?? group.Key,
-                mbid,
-                group.SelectMany(x => _library.GetCollectionFolders(x.Album)).Select(folder => folder.Id).Distinct().ToArray(),
-                group.Select(x => SnapshotAlbum(x.Album)).ToArray()));
+            var albumMbid = group.Select(x => ProviderId(x.Album, MetadataProvider.MusicBrainzAlbumArtist)).FirstOrDefault(id => id is not null);
+            var found = albumMbid is null ? [] : itemsByMbid[albumMbid].ToList();
+            if (found.Count == 0)
+            {
+                found = itemsByName[FoldKey(group.Key, TitleNormalizer.NormalizeName)].ToList();
+            }
+
+            if (found.Count == 0)
+            {
+                found = itemsByLetters[FoldKey(group.Key, LettersAndDigits)].ToList();
+            }
+
+            var items = found.OrderBy(a => a.Id).Cast<MusicArtist?>().DefaultIfEmpty(null).ToList(); // no item: one snapshot with the empty id, as before
+            var firstMbid = ProviderId(items[0], MetadataProvider.MusicBrainzArtist) ?? albumMbid;
+            var baseKey = firstMbid ?? "name:" + TitleNormalizer.NormalizeName(group.Key);
+            var libraryIds = group.SelectMany(x => _library.GetCollectionFolders(x.Album)).Select(folder => folder.Id).Distinct().ToArray();
+            var snapshots = group.Select(x => SnapshotAlbum(x.Album)).ToArray();
+            foreach (var item in items)
+            {
+                artists.Add(new LibraryArtistSnapshot(
+                    item == items[0] ? baseKey : baseKey + "#" + item!.Id.ToString("D"),
+                    item?.Id ?? Guid.Empty,
+                    item?.Name ?? group.Key,
+                    ProviderId(item, MetadataProvider.MusicBrainzArtist) ?? albumMbid,
+                    libraryIds,
+                    snapshots));
+            }
         }
 
         // Entries sharing a key (the same MBID) are one library artist: the first entry's identity, all albums and libraries.
@@ -60,6 +84,14 @@ public sealed class LibraryScanner
         _logger.LogInformation("Library scan: {Artists} library artists across {Albums} albums.", merged.Count, albums.Count);
         return new LibrarySnapshot(merged);
     }
+
+    /// <summary>The lookup key of a name; a name that folds to nothing keeps its lower-cased text so it matches only itself.</summary>
+    private static string FoldKey(string name, Func<string, string> fold) => fold(name) is { Length: > 0 } key ? key : "raw:" + name.ToLowerInvariant();
+
+    /// <summary>Second pass only (spec 012 R2): accents removed, lower case, letters and digits kept. It finds an item and never builds an artist key.</summary>
+    private static string LettersAndDigits(string name) => new(name.Normalize(System.Text.NormalizationForm.FormKD)
+        .Where(c => char.IsLetterOrDigit(c) && System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+        .Select(char.ToLowerInvariant).ToArray());
 
     private LibraryAlbumSnapshot SnapshotAlbum(MusicAlbum album)
     {

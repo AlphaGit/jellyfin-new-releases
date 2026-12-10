@@ -17,7 +17,7 @@ not touched.
 3. **Read**: the List view gains one `NOT EXISTS` condition. The Want-it and Archive views are
    unchanged. Each Release row carries `artistUnfollowed`. `GET Artists/Unfollowed` lists the
    unfollowed library artists the viewer may see (R3, R4).
-4. **Write**: `POST Artists/{jellyfinId}/Unfollow` and `.../Follow`. Admin gets
+4. **Write**: `POST Artists/{artistId}/Unfollow` and `.../Follow`. Admin gets
    `POST Admin/ClearUnfollowedArtists` and one count in the status (R5, R6).
 5. **Page**: an artist-level button next to the artist name, a fourth tab, and one admin line
    and button (R7). The domain vocabulary gains the new terms (R8).
