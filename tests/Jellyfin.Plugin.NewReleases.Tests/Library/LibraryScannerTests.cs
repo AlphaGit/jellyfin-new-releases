@@ -155,19 +155,18 @@ public class LibraryScannerTests
     }
 
     [Fact]
-    public void Scan_TwoItemsFitOneAlbumArtist_AreTwoLibraryArtists_TheLowestIdKeepsTheKey()
+    public void Scan_TwoItemsFitOneAlbumArtist_OneLibraryArtistWithTheLowestId_AndTheOldKey()
     {
         const string mbid = "d2b83114-af3e-4397-b570-10d81f1dd650";
         var first = _library.Artist("Trans\u2010Siberian Orchestra", mbid);
         var second = _library.Artist("Trans\u2010Siberian Orchestra", mbid);
         _library.Album("Beethoven's Last Night", "Trans-Siberian Orchestra", Library, mbAlbumArtist: mbid);
-        var (low, high) = first.Id.CompareTo(second.Id) < 0 ? (first, second) : (second, first);
 
-        var artists = Scan().Artists.OrderBy(a => a.JellyfinId).ToList();
+        var artist = Assert.Single(Scan().Artists);
 
-        Assert.Equal([low.Id, high.Id], artists.Select(a => a.JellyfinId));
-        Assert.Equal([mbid, mbid + "#" + high.Id.ToString("D")], artists.Select(a => a.ArtistKey));
-        Assert.All(artists, a => Assert.Equal(["Beethoven's Last Night"], a.Albums.Select(x => x.Title)));
+        Assert.Equal(first.Id.CompareTo(second.Id) < 0 ? first.Id : second.Id, artist.JellyfinId);
+        Assert.Equal(mbid, artist.ArtistKey);
+        Assert.Equal(["Beethoven's Last Night"], artist.Albums.Select(x => x.Title));
     }
 
     /// <summary>FR-005: finding the item by a looser name gives the artist its Jellyfin id only. The key and the MusicBrainz id stay as the exact-name rule made them, so stored decisions and Unfollow keep their key.</summary>

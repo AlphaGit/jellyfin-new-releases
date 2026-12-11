@@ -9,9 +9,10 @@ All notable changes to this project are documented here. The format follows
 
 - **0.5.2 listed extra artists.** Jellyfin sometimes gives several unrelated artists the MusicBrainz
   id of a collaboration, and 0.5.2 listed each of them as an artist of its own (for example "Epica"
-  next to "Epica & Therion"). An artist is now found by its name first, and the id is used only when
-  no name fits. The next refresh removes the extra artists. Artists that Jellyfin really lists twice
-  under one name are still listed twice.
+  next to "Epica & Therion"). It also listed an artist twice when Jellyfin holds two artists with the
+  same name. An artist is now found by its name first, and the MusicBrainz id is used only when no
+  name fits. When several Jellyfin artists fit, the one with the lowest id is used. The next refresh
+  removes the extra artists.
 
 ## 0.5.2 — 2026-12-10
 

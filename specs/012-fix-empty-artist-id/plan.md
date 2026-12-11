@@ -13,11 +13,9 @@ heal on the next Refresh (R1).
 
 1. **Match** (R2): for an album artist, find Jellyfin artist items by (a) the existing
    `TitleNormalizer.NormalizeName`, else (b) letters and digits only, else (c) the albums' MusicBrainz
-   artist id (one item). The first pass that finds any item wins. The artist key and stored MusicBrainz
+   artist id (lowest id). The first pass that finds any item wins. The artist key and stored MusicBrainz
    id keep their old rule; the match sets the Jellyfin id only.
-2. **Split** (R3): one snapshot per item that fits by name. The lowest Jellyfin id keeps the artist key already
-   in use (MBID, else `name:<normalized name>`). Each other item gets that key plus `#` and its
-   Jellyfin id.
+2. **Several items** (R3): the lowest Jellyfin id is used. One library artist, key unchanged.
 3. **No match**: unchanged (`Guid.Empty`). Not a planned case (spec Clarifications).
 
 ## Technical Context
@@ -55,7 +53,7 @@ linear in albums, not in albums × artists.
 specs/012-fix-empty-artist-id/
 ├── plan.md  research.md  data-model.md  quickstart.md  contracts/  tasks.md (later)
 
-src/Jellyfin.Plugin.NewReleases/Library/LibraryScanner.cs   # matching and split
+src/Jellyfin.Plugin.NewReleases/Library/LibraryScanner.cs   # matching
 src/Jellyfin.Plugin.NewReleases/Matching/TitleNormalizer.cs # unchanged
 tests/Jellyfin.Plugin.NewReleases.Tests/Library/LibraryScannerTests.cs
 ```

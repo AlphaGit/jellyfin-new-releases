@@ -31,18 +31,13 @@ library artist.
 **Independent Test**: scan a library with "Alex Ubago" / "Álex Ubago" and check the stored id.
 
 - [X] T001 [P] [US1] In `tests/Jellyfin.Plugin.NewReleases.Tests/Library/LibraryScannerTests.cs` add
-  cases, each failing against today's scanner: accent (`Alex Ubago` / `Álex Ubago`), look-alike hyphen
-  (`blink-182` / `blink‐182`), `&` against comma (`Laur & Team Grimoire` / `Laur, Team Grimoire`),
-  `J.Rabbit` / `J. Rabbit`, same MusicBrainz id with different names (MusicBrainz id wins over a name
-  fit), and two items with one name (two snapshots: the lowest id keeps the base key, the other gets
-  `<key>#<jellyfin id>`, both keep all albums). Add one case where two album-artist names fit one item
-  (both snapshots point to it, keys differ).
-- [X] T002 [US1] In `src/Jellyfin.Plugin.NewReleases/Library/LibraryScanner.cs` build, once per scan,
-  three indexes of the artist items: by MusicBrainz artist id, by `TitleNormalizer.NormalizeName`, and by
-  letters-and-digits-only fold (accents removed, lower case; a private helper). For each album-artist
-  group use the first index that returns any item (R2). Emit one `LibraryArtistSnapshot` per returned
-  item, ordered by Jellyfin id; the first keeps the existing key, each other uses
-  `<key>#<id:D lower-case>` (R3). Keep the merge by key. Leave the no-match branch as it is. Make T001 pass.
+  cases: accent, look-alike hyphen, `&` against comma, `J.Rabbit`, an id used only when no name fits,
+  several items sharing a collaboration's id (the name-fitting one is used, nothing extra), two items with
+  one name (one library artist, the lowest id, the old key), two album-artist names fitting one item, and
+  a looser name match that leaves the key and MusicBrainz id unchanged.
+- [X] T002 [US1] In `src/Jellyfin.Plugin.NewReleases/Library/LibraryScanner.cs` build three indexes of the artist items
+  (normalizer name, letters and digits, MusicBrainz id). Per album-artist group use the first pass that
+  finds items, take the lowest Jellyfin id, and keep the key and MusicBrainz id by their old rule (R2, R3).
 
 **Checkpoint**: `dotnet test --filter FullyQualifiedName~LibraryScannerTests` is green.
 

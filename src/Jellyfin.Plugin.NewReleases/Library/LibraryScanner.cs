@@ -33,8 +33,7 @@ public sealed class LibraryScanner
             .ToList();
 
         // Spec 012: find the artist item of an album artist by the key normalizer, else by letters and digits only, else by the
-        // albums' MusicBrainz id. The first pass that finds any item wins. Items that fit by name each become their own library
-        // artist (R2, R3); an id match is one item.
+        // albums' MusicBrainz id. The first pass that finds any item wins, and the lowest Jellyfin id of the items it finds is used (R2, R3).
         var itemsByMbid = artistItems.Where(a => ProviderId(a, MetadataProvider.MusicBrainzArtist) is not null)
             .ToLookup(a => ProviderId(a, MetadataProvider.MusicBrainzArtist)!, StringComparer.OrdinalIgnoreCase);
         var itemsByName = artistItems.ToLookup(a => FoldKey(a.Name, TitleNormalizer.NormalizeName));
@@ -52,28 +51,23 @@ public sealed class LibraryScanner
 
             if (found.Count == 0 && albumMbid is not null)
             {
-                // Jellyfin can give several unrelated items the id of a collaboration, so an id alone names one item, never a split.
-                found = itemsByMbid[albumMbid].OrderBy(a => a.Id).Take(1).ToList();
+                // Jellyfin can give several unrelated items the id of a collaboration; the lowest id is taken below, as for any several items.
+                found = itemsByMbid[albumMbid].ToList();
             }
 
-            var items = found.OrderBy(a => a.Id).Cast<MusicArtist?>().DefaultIfEmpty(null).ToList(); // no item: one snapshot with the empty id, as before
+            // One item: the lowest Jellyfin id of those found, so the id is the same on every scan. No item: the empty id, as before.
+            var item = found.OrderBy(a => a.Id).FirstOrDefault();
             // The key and the MusicBrainz id keep their old rule: the exact-name item's id, else the albums', else the name. Finding an
             // item by a looser name sets the Jellyfin id only, so stored decisions and Unfollow stay under the same key (FR-005).
             var exactItem = artistItems.FirstOrDefault(a => string.Equals(a.Name, group.Key, StringComparison.OrdinalIgnoreCase));
             var keyMbid = ProviderId(exactItem, MetadataProvider.MusicBrainzArtist) ?? albumMbid;
-            var baseKey = keyMbid ?? "name:" + TitleNormalizer.NormalizeName(group.Key);
-            var libraryIds = group.SelectMany(x => _library.GetCollectionFolders(x.Album)).Select(folder => folder.Id).Distinct().ToArray();
-            var snapshots = group.Select(x => SnapshotAlbum(x.Album)).ToArray();
-            foreach (var item in items)
-            {
-                artists.Add(new LibraryArtistSnapshot(
-                    item == items[0] ? baseKey : baseKey + "#" + item!.Id.ToString("D"),
-                    item?.Id ?? Guid.Empty,
-                    item?.Name ?? group.Key,
-                    keyMbid,
-                    libraryIds,
-                    snapshots));
-            }
+            artists.Add(new LibraryArtistSnapshot(
+                keyMbid ?? "name:" + TitleNormalizer.NormalizeName(group.Key),
+                item?.Id ?? Guid.Empty,
+                item?.Name ?? group.Key,
+                keyMbid,
+                group.SelectMany(x => _library.GetCollectionFolders(x.Album)).Select(folder => folder.Id).Distinct().ToArray(),
+                group.Select(x => SnapshotAlbum(x.Album)).ToArray()));
         }
 
         // Entries sharing a key (the same MBID) are one library artist: the first entry's identity, all albums and libraries.

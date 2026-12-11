@@ -43,11 +43,11 @@ a Jellyfin artist is not a case this feature plans for.
   Jellyfin leaves the library scan and its stored row is removed. Jellyfin ids are unique across artist
   items, so a stored id never points at another artist. No no-id state, storage change or page rule is
   added.
-- Q: Two Jellyfin artists fit one album artist (the server has two "Trans-Siberian Orchestra" items with
-  the same MusicBrainz id). Which one is used? → A: Both. They are two separate library artists. The
-  lowest-id item keeps the artist key the album artist already has; each other item gets that key plus
-  its own Jellyfin id. Both show the same albums, so each lists the same Releases and is queried
-  separately, and Unfollow and decisions act on each one on its own.
+- Q: Two Jellyfin artists fit one album artist (8 artists on the user's server have two items with one
+  name, for example "Trans-Siberian Orchestra"). Which one is used? → A: The one with the lowest
+  Jellyfin id. There is one library artist and its key does not change. (An earlier answer chose two
+  separate library artists. It was reversed after the 0.5.2 scan: each such artist listed its Releases
+  twice, was queried twice, and Unfollow acted on one copy only.)
 - Q: How are names compared? → A: In two passes. First the plugin's existing name normalizer (case,
   accents, `&` as "and", other punctuation dropped). Only for an album artist that pass leaves
   unmatched, a second pass compares letters and digits only. On the user's server the first pass fixes
@@ -77,7 +77,7 @@ is "Álex Ubago". Confirm that the stored artist has the id of the Jellyfin arti
    different names, and no Jellyfin artist fits the name, **When** the library is scanned, **Then**
    the library artist gets the id of that Jellyfin artist.
 4. **Given** two different Jellyfin artists that both fit a name, **When** the library is scanned,
-   **Then** both are kept as separate library artists, as FR-003 says.
+   **Then** the library artist gets the lowest of the two ids, as FR-003 says.
 
 ---
 
@@ -119,8 +119,8 @@ the Release, the decision and the Unfollow are unchanged.
   name, and decisions and Unfollow hang off it. This feature never rewrites it.
 - **Names that normalize to nothing.** An artist name made only of punctuation matches by exact
   name or MusicBrainz id only.
-- **The lowest-id item is deleted from Jellyfin.** The remaining item becomes the lowest and takes the
-  original key. The row that had the added key is removed with its decisions. This is accepted.
+- **The lowest-id item is deleted from Jellyfin.** The next lowest becomes the artist's id at the next
+  Refresh. The key does not change.
 - **Two library artists fit one Jellyfin artist.** For example "t.A.T.u" and "t.A.T.u." both fit the
   Jellyfin artist "t.A.T.u_". Both point to it, and neither is dropped.
 
@@ -135,11 +135,11 @@ the Release, the decision and the Unfollow are unchanged.
 - **FR-002**: When no Jellyfin artist fits the album artist by name, and the album artist carries a
   MusicBrainz artist id that a Jellyfin artist also carries, the scan MUST match them whatever their
   names are. When several Jellyfin artists carry that id, the scan MUST use the one with the lowest
-  Jellyfin id and MUST NOT split. An id match never overrides a name fit: Jellyfin can give
+  Jellyfin id. An id match never overrides a name fit: Jellyfin can give
   unrelated artists the id of a collaboration (54 such artists on the user's server).
-- **FR-003**: When more than one Jellyfin artist fits an album artist by name, the scan MUST keep every one of them as its own library artist. The one with the
-  lowest Jellyfin id keeps the artist key the album artist already has. Each other one gets that key
-  followed by its own Jellyfin id. A key, once given, is the same on every later scan.
+- **FR-003**: When more than one Jellyfin artist fits an album artist by name, the scan MUST use the one with the
+  lowest Jellyfin id and keep one library artist, with the artist key it already has. The id is the
+  same on every later scan.
 - **FR-004**: After a Refresh, every stored artist MUST have the id of its matching Jellyfin artist,
   including artists that were stored earlier with the all-zero id.
 - **FR-005**: Correcting an artist's Jellyfin id MUST NOT change its artist key, and MUST NOT remove

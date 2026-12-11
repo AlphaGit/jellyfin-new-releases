@@ -7,4 +7,4 @@
    `sqlite3 -readonly /var/lib/jellyfin/data/newreleases/newreleases.db "SELECT count(*) FROM library_artist WHERE jellyfin_id='00000000-0000-0000-0000-000000000000';"`
    returns `0`.
 3. On the page, click the artist name next to an "Alex Ubago" release: the "Álex Ubago" page opens.
-4. The Trans-Siberian Orchestra shows as two artists with identical releases after the next Refresh.
+4. The Trans-Siberian Orchestra shows once, linked to the lowest-id Jellyfin item, and no artist key has a `#`.
