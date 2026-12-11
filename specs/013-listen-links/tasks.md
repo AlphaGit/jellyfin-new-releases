@@ -170,9 +170,9 @@ weight.
   update the version counts in `tests/Jellyfin.Plugin.NewReleases.Tests/Packaging/` and
   `repo/manifest.json` only in the commit that publishes the package. Commit to `main` with a
   Conventional Commit. Do not push until asked (project rule).
-- [ ] T024 After the user asks for the push: push `main`, watch the CI run to green
+- [X] T024 After the user asks for the push: push `main`, watch the CI run to green
   (`gh run watch`), tag `v0.6.0`, and watch the package workflow publish the release.
-- [ ] T025 **Deploy (the user's own pass)**: install `0.6.0` on the Jellyfin server from the plugin
+- [X] T025 **Deploy (the user's own pass)**: install `0.6.0` on the Jellyfin server from the plugin
   repository and restart Jellyfin. Check the plugin is listed as active and that the migration ran:
   `SELECT max(version) FROM schema_version;` is `6` and
   `SELECT count(*) FROM source_entry WHERE source='deezer' AND listen_links <> '[]';` equals the number
