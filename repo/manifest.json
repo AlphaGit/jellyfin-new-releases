@@ -8,6 +8,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.5.2.0",
+                "changelog": "### Fixed\n\n- **0.5.1 could give an artist a new internal key** when Jellyfin knew it under a slightly different\n  name and had a MusicBrainz id for it. The artist then lost its Want it, Ignore and Unfollow decisions\n  at the next refresh. The key no longer changes: the scan only adds the Jellyfin id. If you installed\n  0.5.1 and ran a refresh, restore your database backup taken before the install. If you did not run a\n  refresh, nothing is lost.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/AlphaGit/jellyfin-new-releases/releases/download/v0.5.2/new-releases.zip",
+                "checksum": "141191bfb36ceba556c686f59dd0f31f",
+                "timestamp": "2026-12-11T02:38:45Z"
+            },
+            {
                 "version": "0.5.1.0",
                 "changelog": "### Fixed\n\n- **Artists whose name differs slightly between your albums and Jellyfin.** An artist such as\n  \"Alex Ubago\" (Jellyfin: \"\u00c1lex Ubago\") or \"blink-182\" (Jellyfin uses a different hyphen) was stored\n  without its Jellyfin id. Its name on the page linked nowhere, and Unfollow acted on a different\n  artist. The scan now finds the right Jellyfin artist, and the next refresh corrects artists stored\n  earlier without changing their releases, decisions or Unfollow. When Jellyfin holds two artists\n  with the same name, both are listed.\n- Unfollow and Follow now name the artist by the plugin's own artist id, so two artists can no longer\n  be confused. The routes are `POST Artists/{artistId}/Unfollow` and `.../Follow`, and each artist in\n  the list response carries `artistId`.",
                 "targetAbi": "12.0.0.0",
