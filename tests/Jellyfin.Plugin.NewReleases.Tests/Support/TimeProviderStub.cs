@@ -34,8 +34,13 @@ internal sealed class TimeProviderStub : TimeProvider
         FireTimers(due);
     }
 
-    /// <summary>Advances the clock by the given duration and fires any due timers.</summary>
-    public void Advance(TimeSpan delta)
+    /// <summary>How many timers were ever created; a test can wait for it to grow after a timer fired.</summary>
+    public int TimersCreated { get { lock (_lock) return _timersCreated; } }
+
+    private int _timersCreated;
+
+    /// <summary>Advances the clock by the given duration and fires any due timers. Returns how many fired.</summary>
+    public int Advance(TimeSpan delta)
     {
         List<FakeTimer> due;
         lock (_lock)
@@ -45,6 +50,7 @@ internal sealed class TimeProviderStub : TimeProvider
         }
 
         FireTimers(due);
+        return due.Count;
     }
 
     public override DateTimeOffset GetUtcNow()
@@ -77,6 +83,7 @@ internal sealed class TimeProviderStub : TimeProvider
         lock (_lock)
         {
             _timers.Add(timer);
+            _timersCreated++;
         }
 
         // Fire immediately if dueTime is zero.

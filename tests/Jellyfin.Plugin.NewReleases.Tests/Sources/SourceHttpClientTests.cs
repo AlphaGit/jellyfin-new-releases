@@ -80,8 +80,18 @@ public sealed class SourceHttpClientTests : IAsyncLifetime
     {
         for (var i = 0; i < maxSteps && !task.IsCompleted; i++)
         {
-            _clock.Advance(step);
-            await Task.Delay(15); // let the continuation register its next stub timer before advancing again
+            var created = _clock.TimersCreated;
+            var fired = _clock.Advance(step);
+            if (fired > 0)
+            {
+                // A timer fired: wait until its continuation finishes or registers its next timer, so a slow runner cannot be overtaken.
+                // (A fixed pause here made this flaky on CI.) Bounded, so a continuation that never comes back is reported, not hung.
+                var deadline = DateTime.UtcNow.AddSeconds(2);
+                while (!task.IsCompleted && _clock.TimersCreated == created && DateTime.UtcNow < deadline)
+                {
+                    await Task.Delay(1);
+                }
+            }
         }
 
         // A task still pending here is waiting on the stub clock forever: report it instead of hanging the run.
