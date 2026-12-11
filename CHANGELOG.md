@@ -3,6 +3,21 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.6.0 — 2026-12-11
+
+### Added
+
+- **Listen links on every release.** A release now shows one link for each free-streaming service
+  where it can be heard, such as Bandcamp, Deezer, Spotify, SoundCloud and YouTube, in that order.
+  The links come from MusicBrainz's "free streaming" links and from a release's Deezer page, so a
+  release only Deezer lists has one too. Links to paid services are not shown. The first refresh after
+  the upgrade fills in MusicBrainz's links as it reaches each artist; Deezer's are there at once.
+
+### Changed
+
+- **A quieter link row.** The row of source links is now one row: the Listen links, then one small
+  MusicBrainz link. The separate Deezer link is gone, because Deezer is a Listen link.
+
 ## 0.5.3 — 2026-12-10
 
 ### Fixed

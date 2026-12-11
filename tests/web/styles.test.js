@@ -85,6 +85,7 @@ const STYLESHEET = [
     ['#nr-user-view .nr-actions button', 'width: 100%; padding: .35em .8em; border-radius: 4px; border: 1px solid rgba(127,127,127,.4); background: transparent; color: inherit; cursor: pointer'], // 007
     ['#nr-user-view .nr-links a', 'margin-right: .6em'],
     ['#nr-user-view .nr-links a, #nr-user-view .nr-links a:visited', 'color: #00a4dc'], // 007
+    ['#nr-user-view .nr-links a.nr-source, #nr-user-view .nr-links a.nr-source:visited', 'font-size: .8em; color: #859299'], // 013
     ['#nr-user-view details', 'margin-top: .3em; font-size: .88em'],
     ['#nr-user-view .nr-empty', 'padding: 3em 1em; text-align: center; opacity: .8'],
     ['#nr-user-view .nr-visually-hidden', 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)'],
@@ -293,7 +294,7 @@ const LINK_ATTRIBUTES = ['href', 'target', 'rel'];
  */
 function reachesSourceLink(selector) {
     const { subject, ancestors } = compounds(selector);
-    return /^(a|\*)?(\[[\w-]+[^\]]*\]|:[\w-]+(\([^)]*\))?)*$/.test(subject) && subject !== ''
+    return /^(a|\*)?(\.nr-source|\[[\w-]+[^\]]*\]|:[\w-]+(\([^)]*\))?)*$/.test(subject) && subject !== ''
         && [...subject.matchAll(/\[([\w-]+)/g)].every(([, name]) => LINK_ATTRIBUTES.includes(name))
         && ancestors.every(namesOnlyLinkAncestors);
 }
@@ -355,6 +356,10 @@ for (const [selector, expected] of [
     ['#nr-user-view .nr-links', false],
     ['#nr-user-view .nr-links span', false],
     ['#nr-user-view .nr-links a.other', false],
+    ['#nr-user-view .nr-links a.nr-source', true],
+    ['#nr-user-view .nr-links a.nr-source:visited', true],
+    ['#nr-user-view .nr-links .nr-source:hover', true],
+    ['#nr-user-view .nr-links a.nr-source.other', false],
     ['#nr-user-view .nr-links abbr', false],
 ]) {
     test(`A14 helper: "${selector}" ${expected ? 'can' : 'cannot'} reach a source link`, () => {
@@ -463,6 +468,13 @@ test('A18: hover and focus keep the source link\'s background and do not dim the
     const dimmed = rules().filter(rule => reachesLinkAncestor(rule.selector) && dimsText(rule.declared));
 
     assert.deepEqual([backgrounds.map(rule => rule.selector), dimmed.map(rule => rule.selector)], [[], []]);
+});
+
+test('013: the small MusicBrainz link is set smaller than the Listen links and keeps 4.5:1 against the card', () => {
+    const small = declarations('.nr-links a.nr-source');
+
+    assert.ok(parseFloat(small['font-size']) < 1 && small['font-size'].endsWith('em'), `font-size ${small['font-size']}`);
+    assert.ok(contrast(small.color, CARD) >= 4.5 && contrast(small.color, CARD) < contrast(declarations('.nr-links a').color, CARD), `colour ${small.color}`);
 });
 
 test('A14: a visited source link keeps the same colour', () => {

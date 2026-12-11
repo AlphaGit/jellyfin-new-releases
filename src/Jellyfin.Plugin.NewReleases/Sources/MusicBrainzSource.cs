@@ -71,11 +71,11 @@ public sealed class MusicBrainzSource : IReleaseSource
     public async Task<CataloguePage> FetchCataloguePageAsync(string sourceArtistId, int offset, CancellationToken ct)
     {
         var ids = MusicBrainzIds.Parse(sourceArtistId);
-        var url = $"{Base}release?artist={Uri.EscapeDataString(ids[0])}&status=official&inc=release-groups+artist-credits&limit={CataloguePageSize}&offset={offset}&fmt=json";
+        var url = $"{Base}release?artist={Uri.EscapeDataString(ids[0])}&status=official&inc=release-groups+artist-credits+url-rels&limit={CataloguePageSize}&offset={offset}&fmt=json";
         var body = await _http.GetStringAsync(Id, url, ct).ConfigureAwait(false);
         using var json = JsonDocument.Parse(body);
         var items = new List<CatalogueItem>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var release in json.RootElement.GetProperty("releases").EnumerateArray())
         {
             var credit = Credit(release);
@@ -86,21 +86,37 @@ public sealed class MusicBrainzSource : IReleaseSource
 
             var group = release.GetProperty("release-group");
             var groupId = group.GetProperty("id").GetString()!;
-            if (!seen.Add(groupId))
+            var listen = ListenUrls(release);
+            if (seen.TryGetValue(groupId, out var index))
             {
+                // Spec 013 R2: another release of a group already listed on this page adds its links to the item.
+                items[index] = items[index] with { ListenUrls = [.. items[index].ListenUrls.Union(listen, StringComparer.Ordinal)] };
                 continue;
             }
 
+            seen[groupId] = items.Count;
             var (primary, secondaries) = ReleaseTypeMapper.MapMusicBrainz(
                 OptionalString(group, "primary-type"),
                 group.TryGetProperty("secondary-types", out var secondary) ? secondary.EnumerateArray().Select(t => t.GetString()!) : []);
-            items.Add(new CatalogueItem(groupId, group.GetProperty("title").GetString()!, $"https://musicbrainz.org/release-group/{groupId}", primary, secondaries, OptionalString(group, "first-release-date")) { Credit = credit });
+            items.Add(new CatalogueItem(groupId, group.GetProperty("title").GetString()!, $"https://musicbrainz.org/release-group/{groupId}", primary, secondaries, OptionalString(group, "first-release-date")) { Credit = credit, ListenUrls = listen });
         }
 
         var total = json.RootElement.GetProperty("release-count").GetInt32();
         var next = offset + CataloguePageSize;
         return new CataloguePage(items, next < total ? next : null, total);
     }
+
+    /// <summary>Spec 013 R2: the http/https addresses of a release's <c>free streaming</c> relations; paid streaming, purchase and database links are not Listen links.</summary>
+    private static IReadOnlyList<string> ListenUrls(JsonElement release)
+        => release.TryGetProperty("relations", out var relations) && relations.ValueKind == JsonValueKind.Array
+            ? relations.EnumerateArray()
+                .Where(r => OptionalString(r, "type") == "free streaming" && OptionalString(r, "target-type") == "url" && r.TryGetProperty("url", out _))
+                .Select(r => OptionalString(r.GetProperty("url"), "resource"))
+                .Where(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                .Select(url => url!)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray()
+            : [];
 
     /// <summary>A release's <c>artist-credit</c> as (MBID, name); empty when absent.</summary>
     private static IReadOnlyList<CreditedArtist> Credit(JsonElement release)

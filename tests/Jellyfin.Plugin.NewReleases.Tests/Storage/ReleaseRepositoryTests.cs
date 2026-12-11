@@ -36,6 +36,57 @@ public sealed class ReleaseRepositoryTests : IAsyncLifetime
     internal static CatalogueItem DeezerItem(string title, string id = "dz-1", string? date = "2001-03-12", ReleaseType primary = ReleaseType.Album)
         => new(id, title, $"https://www.deezer.com/album/{id}", primary, [], date);
 
+    private static CatalogueItem WithListen(CatalogueItem item, params string[] urls) => item with { ListenUrls = urls };
+
+    /// <summary>Spec 013 R3: links are stored with the entry and listed with it.</summary>
+    [Fact]
+    public async Task ListAsync_EachSourceLinkCarriesTheListenAddressesStoredForIt()
+    {
+        await _db.Releases.UpsertFromSourceAsync(_artist, "musicbrainz", WithListen(MusicBrainzItem("Discovery"), "https://open.spotify.com/album/a"), Run1, Now, CancellationToken.None);
+        await _db.Releases.UpsertFromSourceAsync(_artist, "deezer", WithListen(DeezerItem("Discovery"), "https://www.deezer.com/album/dz-1"), Run1, Now, CancellationToken.None);
+
+        var listed = Assert.Single(await _db.Releases.ListAsync(DefaultFilter, CancellationToken.None));
+
+        Assert.Equal(
+            [("deezer", "https://www.deezer.com/album/dz-1"), ("musicbrainz", "https://open.spotify.com/album/a")],
+            listed.Sources.Select(s => (s.Source, Assert.Single(s.ListenUrls))));
+    }
+
+    /// <summary>Spec 013 R3: a release group split over two pages of one run keeps the links of both.</summary>
+    [Fact]
+    public async Task UpsertFromSourceAsync_TwoPagesOfOneRun_UnionTheListenAddresses()
+    {
+        await _db.Releases.UpsertFromSourceAsync(_artist, "musicbrainz", WithListen(MusicBrainzItem("Discovery"), "https://open.spotify.com/album/a"), Run1, Now, CancellationToken.None);
+        await _db.Releases.UpsertFromSourceAsync(_artist, "musicbrainz", WithListen(MusicBrainzItem("Discovery"), "https://artist.bandcamp.com/album/d", "https://open.spotify.com/album/a"), Run1, Now, CancellationToken.None);
+
+        var listed = Assert.Single(await _db.Releases.ListAsync(DefaultFilter, CancellationToken.None));
+
+        Assert.Equal(["https://artist.bandcamp.com/album/d", "https://open.spotify.com/album/a"], Assert.Single(listed.Sources).ListenUrls.Order());
+    }
+
+    /// <summary>Spec 013 FR-006: the next run replaces, so a link removed at MusicBrainz disappears.</summary>
+    [Fact]
+    public async Task UpsertFromSourceAsync_TheNextRun_ReplacesTheListenAddresses()
+    {
+        await _db.Releases.UpsertFromSourceAsync(_artist, "musicbrainz", WithListen(MusicBrainzItem("Discovery"), "https://open.spotify.com/album/a", "https://artist.bandcamp.com/album/d"), Run1, Now, CancellationToken.None);
+        await _db.Releases.UpsertFromSourceAsync(_artist, "musicbrainz", WithListen(MusicBrainzItem("Discovery"), "https://open.spotify.com/album/a"), Run1 + 1, Now, CancellationToken.None);
+
+        var listed = Assert.Single(await _db.Releases.ListAsync(DefaultFilter, CancellationToken.None));
+
+        Assert.Equal(["https://open.spotify.com/album/a"], Assert.Single(listed.Sources).ListenUrls);
+    }
+
+    /// <summary>Spec 013 data-model: an entry with no address lists an empty array, and a pruned entry takes its links with it.</summary>
+    [Fact]
+    public async Task ListAsync_AnEntryWithNoListenAddress_HasNone()
+    {
+        await _db.Releases.UpsertFromSourceAsync(_artist, "musicbrainz", MusicBrainzItem("Discovery"), Run1, Now, CancellationToken.None);
+
+        var listed = Assert.Single(await _db.Releases.ListAsync(DefaultFilter, CancellationToken.None));
+
+        Assert.Empty(Assert.Single(listed.Sources).ListenUrls);
+    }
+
     [Fact]
     public async Task UpsertFromSourceAsync_SameNormalizedTitleFromTwoSources_OneReleaseTwoEntries()
     {

@@ -64,8 +64,8 @@ public sealed class ReleaseRepository
         {
             entry.Transaction = transaction;
             entry.CommandText = """
-                INSERT INTO source_entry (release_id, source, source_release_id, url, source_title, source_primary_type, source_secondary_types, source_date, last_seen_run_id, credit)
-                VALUES (@releaseId, @source, @sourceReleaseId, @url, @title, @primary, @secondaries, @date, @runId, @credit)
+                INSERT INTO source_entry (release_id, source, source_release_id, url, source_title, source_primary_type, source_secondary_types, source_date, last_seen_run_id, credit, listen_links)
+                VALUES (@releaseId, @source, @sourceReleaseId, @url, @title, @primary, @secondaries, @date, @runId, @credit, @listen)
                 ON CONFLICT (release_id, source) DO UPDATE SET
                     source_release_id = excluded.source_release_id,
                     url = excluded.url,
@@ -73,8 +73,12 @@ public sealed class ReleaseRepository
                     source_primary_type = excluded.source_primary_type,
                     source_secondary_types = excluded.source_secondary_types,
                     source_date = excluded.source_date,
-                    last_seen_run_id = excluded.last_seen_run_id,
-                    credit = excluded.credit
+                    credit = excluded.credit,
+                    -- Spec 013 R3: another page of the same run adds to the links; the first sight in a run replaces them.
+                    listen_links = CASE WHEN source_entry.last_seen_run_id = excluded.last_seen_run_id
+                        THEN (SELECT json_group_array(value) FROM (SELECT value FROM json_each(source_entry.listen_links) UNION SELECT value FROM json_each(excluded.listen_links)))
+                        ELSE excluded.listen_links END,
+                    last_seen_run_id = excluded.last_seen_run_id
                 """;
             entry.Parameters.AddWithValue("@releaseId", releaseId);
             entry.Parameters.AddWithValue("@source", source);
@@ -86,6 +90,7 @@ public sealed class ReleaseRepository
             entry.Parameters.AddWithValue("@date", (object?)item.Date ?? DBNull.Value);
             entry.Parameters.AddWithValue("@runId", runId);
             entry.Parameters.AddWithValue("@credit", JsonSerializer.Serialize(item.Credit, JsonWeb));
+            entry.Parameters.AddWithValue("@listen", JsonSerializer.Serialize(item.ListenUrls));
             await entry.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
@@ -193,8 +198,8 @@ public sealed class ReleaseRepository
             SELECT r.id, a.name, a.jellyfin_id, a.library_ids, r.title, r.primary_type, r.secondary_types, r.release_date, r.date_sort,
                    r.ownership_state, r.missing_tracks, e.source, e.title,
                    a.artist_key, r.normalized_title, d.kind, d.user_id, d.decided_at,
-                   (SELECT json_group_array(json_object('source', s.source, 'url', s.url, 'sourceReleaseId', s.source_release_id))
-                      FROM (SELECT source, url, source_release_id FROM source_entry WHERE release_id = r.id ORDER BY source) AS s) AS sources,
+                   (SELECT json_group_array(json_object('source', s.source, 'url', s.url, 'sourceReleaseId', s.source_release_id, 'listenLinks', json(s.listen_links)))
+                      FROM (SELECT source, url, source_release_id, listen_links FROM source_entry WHERE release_id = r.id ORDER BY source) AS s) AS sources,
                    EXISTS (SELECT 1 FROM unfollowed_artist u WHERE u.artist_key = a.artist_key) AS artist_unfollowed, a.id
             FROM release r
             JOIN library_artist a ON a.id = r.library_artist_id

@@ -494,6 +494,51 @@ public sealed class ReleasesControllerTests : IAsyncLifetime
         Assert.Equal(["deezer", "musicbrainz"], release.Sources.Select(s => s.Source));
     }
 
+    /// <summary>Stores one release with a MusicBrainz entry and an optional Deezer entry that each carry Listen addresses, and lists it as Alice.</summary>
+    private async Task<ReleaseDto> ListedWithListenAsync(string[] musicBrainz, string[]? deezer)
+    {
+        var artist = await _db.Artists.UpsertAsync(new LibraryArtistSnapshot("name:daft punk", Guid.NewGuid(), "Daft Punk", null, [Library], []), CancellationToken.None);
+        await _db.Releases.UpsertFromSourceAsync(artist, "musicbrainz", new CatalogueItem("rg-1", "Discovery", "https://musicbrainz.org/release-group/rg-1", ReleaseType.Album, [], "2001-03-12") { ListenUrls = musicBrainz }, 1, Seeded, CancellationToken.None);
+        if (deezer is not null)
+        {
+            await _db.Releases.UpsertFromSourceAsync(artist, "deezer", new CatalogueItem("302127", "Discovery", "https://www.deezer.com/album/302127", ReleaseType.Album, [], "2001-03-12") { ListenUrls = deezer }, 1, Seeded, CancellationToken.None);
+        }
+
+        return Assert.Single(Ok(await SignedInController().GetReleasesAsync(cancellationToken: CancellationToken.None)).Items);
+    }
+
+    /// <summary>Spec 013 US1: one link per service in the fixed order; the Deezer entry's address is the Deezer link.</summary>
+    [Fact]
+    public async Task GetReleases_ListenLinks_OnePerServiceInOrder_TheDeezerEntrysAddressWins()
+    {
+        var release = await ListedWithListenAsync(["https://open.spotify.com/album/a", "https://artist.bandcamp.com/album/d", "https://www.deezer.com/album/999"], ["https://www.deezer.com/album/302127"]);
+
+        Assert.Equal(
+            [("Bandcamp", "https://artist.bandcamp.com/album/d"), ("Deezer", "https://www.deezer.com/album/302127"), ("Spotify", "https://open.spotify.com/album/a")],
+            release.Listen.Select(l => (l.Service, l.Url)));
+    }
+
+    [Fact]
+    public async Task GetReleases_ListenLinks_ADeezerOnlyRelease_HasItsDeezerLink()
+    {
+        var artist = await _db.Artists.UpsertAsync(new LibraryArtistSnapshot("name:sakuzyo", Guid.NewGuid(), "Sakuzyo", null, [Library], []), CancellationToken.None);
+        await _db.Releases.UpsertFromSourceAsync(artist, "deezer", new CatalogueItem("77", "Cold Sea", "https://www.deezer.com/album/77", ReleaseType.Album, [], "2026-10-19") { ListenUrls = ["https://www.deezer.com/album/77"] }, 1, Seeded, CancellationToken.None);
+
+        var release = Assert.Single(Ok(await SignedInController().GetReleasesAsync(cancellationToken: CancellationToken.None)).Items);
+
+        Assert.Equal([new ListenLinkDto("Deezer", "https://www.deezer.com/album/77")], release.Listen);
+    }
+
+    [Fact]
+    public async Task GetReleases_ListenLinks_AReleaseWithNoAddress_HasAnEmptyList_AndSourcesAndCoversAreUnchanged()
+    {
+        var release = await ListedWithListenAsync([], null);
+
+        Assert.Empty(release.Listen);
+        Assert.Equal(["musicbrainz"], release.Sources.Select(s => s.Source));
+        Assert.Equal(["https://coverartarchive.org/release-group/rg-1/front-250"], release.Covers);
+    }
+
     // ── Unfollow and Follow (spec 011) ───────────────────────────────────────────
 
     private async Task<string[]> UnfollowedKeysAsync() => (await _db.Unfollowed.GetKeysAsync(CancellationToken.None)).Order().ToArray();

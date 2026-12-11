@@ -26,6 +26,7 @@
         #nr-user-view .nr-actions button { width: 100%; padding: .35em .8em; border-radius: 4px; border: 1px solid rgba(127,127,127,.4); background: transparent; color: inherit; cursor: pointer; }
         #nr-user-view .nr-links a { margin-right: .6em; }
         #nr-user-view .nr-links a, #nr-user-view .nr-links a:visited { color: #00a4dc; }
+        #nr-user-view .nr-links a.nr-source, #nr-user-view .nr-links a.nr-source:visited { font-size: .8em; color: #859299; }
         #nr-user-view details { margin-top: .3em; font-size: .88em; }
         #nr-user-view .nr-empty { padding: 3em 1em; text-align: center; opacity: .8; }
         #nr-user-view .nr-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -207,8 +208,12 @@
                     html += '</details>';
                 }
                 html += '<div class="nr-links">';
-                (item.sources || []).forEach(function (s) {
-                    html += '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + (s.source === 'musicbrainz' ? 'MusicBrainz' : s.source === 'deezer' ? 'Deezer' : esc(s.source)) + '</a>';
+                // Spec 013: one link per free-streaming service, then one small MusicBrainz link when MusicBrainz lists the release.
+                (item.listen || []).forEach(function (l) {
+                    html += '<a href="' + esc(l.url) + '" target="_blank" rel="noopener" aria-label="' + esc('Listen to ' + item.title + ' on ' + l.service) + '">' + esc(l.service) + '</a>';
+                });
+                (item.sources || []).filter(function (s) { return s.source === 'musicbrainz'; }).slice(0, 1).forEach(function (s) {
+                    html += '<a href="' + esc(s.url) + '" class="nr-source" target="_blank" rel="noopener">MusicBrainz</a>';
                 });
                 html += '</div></div><div class="nr-actions">';
                 var buttons = {

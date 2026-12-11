@@ -29,8 +29,8 @@ public sealed class DatabaseTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(_dataPath, "newreleases")));
     }
 
-    /// <summary>The newest embedded migration: 005_unfollowed_artist (spec 011). A fresh database ends at it.</summary>
-    private const long LatestSchema = 5;
+    /// <summary>The newest embedded migration: 006_listen_links (spec 013). A fresh database ends at it.</summary>
+    private const long LatestSchema = 6;
 
     private static readonly string[] SchemaTables =
         ["library_artist", "artist_source", "release", "source_entry", "edition", "decision", "unfollowed_artist", "source_state", "refresh_run", "schema_version"];
@@ -154,6 +154,56 @@ public sealed class DatabaseTests : IDisposable
         Assert.True(await read.ReadAsync());
 
         Assert.Equal(("[]", LatestSchema), (read.GetString(0), read.GetInt64(1)));
+    }
+
+    /// <summary>013 R5: a database at schema 005 keeps every entry through 006; Deezer entries get their own address as a Listen link, the rest stay empty.</summary>
+    [Fact]
+    public async Task OpenAsync_ADatabaseAtSchema005_MigratesTo006_FillingOnlyDeezerEntriesWithTheirOwnHttpAddress()
+    {
+        var db = NewDatabase();
+        Directory.CreateDirectory(Path.GetDirectoryName(db.DatabasePath)!);
+        await using (var old = new Microsoft.Data.Sqlite.SqliteConnection(db.ConnectionString))
+        {
+            await old.OpenAsync();
+            string Script(string name)
+            {
+                using var reader = new StreamReader(typeof(PluginDatabase).Assembly.GetManifestResourceStream($"Jellyfin.Plugin.NewReleases.Storage.Migrations.{name}")!);
+                return reader.ReadToEnd();
+            }
+
+            await using var setup = old.CreateCommand();
+            setup.CommandText = Script("001_initial.sql") + Script("002_match_detail.sql") + Script("003_source_entry_credit.sql") + Script("004_decision_want_it.sql") + Script("005_unfollowed_artist.sql") + """
+                CREATE TABLE schema_version (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+                INSERT INTO schema_version VALUES (1, '2026-09-06T00:00:00Z'), (2, '2026-10-01T00:00:00Z'), (3, '2026-10-02T00:00:00Z'), (4, '2026-11-01T00:00:00Z'), (5, '2026-11-15T00:00:00Z');
+                INSERT INTO library_artist (id, artist_key, jellyfin_id, name, library_ids, album_count) VALUES (1, 'name:blur', '00000000-0000-0000-0000-000000000001', 'Blur', '[]', 1);
+                INSERT INTO release (id, library_artist_id, normalized_title, title, canonical_source, canonical_source_id, primary_type, secondary_types, first_seen_at, last_seen_at, ownership_state)
+                    VALUES (1, 1, 'parklife', 'Parklife', 'musicbrainz', 'rg-1', 'Album', '[]', '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z', 'Missing'),
+                           (2, 1, 'the great escape', 'The Great Escape', 'deezer', '2', 'Album', '[]', '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z', 'Missing'),
+                           (3, 1, 'leisure', 'Leisure', 'deezer', '3', 'Album', '[]', '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z', 'Missing');
+                INSERT INTO source_entry (release_id, source, source_release_id, url, source_title, source_primary_type, source_secondary_types, last_seen_run_id)
+                    VALUES (1, 'musicbrainz', 'rg-1', 'https://musicbrainz.org/release-group/rg-1', 'Parklife', 'Album', '[]', 1),
+                           (2, 'deezer', '2', 'https://www.deezer.com/album/2', 'The Great Escape', 'Album', '[]', 1),
+                           (3, 'deezer', '3', 'ftp://example.test/3', 'Leisure', 'Album', '[]', 1);
+                """;
+            await setup.ExecuteNonQueryAsync();
+        }
+
+        await using var connection = await db.OpenAsync(CancellationToken.None);
+        await using var rows = connection.CreateCommand();
+        rows.CommandText = "SELECT release_id, listen_links FROM source_entry ORDER BY release_id";
+        var links = new List<(long, string)>();
+        await using (var read = await rows.ExecuteReaderAsync())
+        {
+            while (await read.ReadAsync())
+            {
+                links.Add((read.GetInt64(0), read.GetString(1)));
+            }
+        }
+
+        Assert.Equal([(1L, "[]"), (2L, "[\"https://www.deezer.com/album/2\"]"), (3L, "[]")], links);
+        await using var version = connection.CreateCommand();
+        version.CommandText = "SELECT MAX(version) FROM schema_version";
+        Assert.Equal(LatestSchema, await version.ExecuteScalarAsync());
     }
 
     /// <summary>010 research R1: a database at schema 003 keeps its Ignore and Have-it rows through 004, then accepts a Want-it row.</summary>

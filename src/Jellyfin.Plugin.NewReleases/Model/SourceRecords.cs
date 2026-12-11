@@ -25,6 +25,9 @@ public sealed record CatalogueItem(
 {
     /// <summary>The release's album-artist credit (spec 009 FR-005a). Empty when the source gives none, as Deezer's album lists do.</summary>
     public IReadOnlyList<CreditedArtist> Credit { get; init; } = [];
+
+    /// <summary>Spec 013: http/https addresses where the release can be heard for free: MusicBrainz's free-streaming links, or a Deezer album's own link.</summary>
+    public IReadOnlyList<string> ListenUrls { get; init; } = [];
 }
 
 /// <summary>One artist credited on a release: MusicBrainz gives the MBID and name.</summary>

@@ -61,12 +61,12 @@ test('an Incomplete row carries its missing tracks and the edition they were com
     assert.match(panel, /compared with Kill for Love \(deluxe edition\) from musicbrainz/);
 });
 
-test('a rendered row carries one link per source', () => {
+test('a rendered row carries one link per Listen link and one small MusicBrainz link', () => {
     const body = fixture('releases.json');
 
     const { panel } = renderedList(body);
 
-    const links = body.items.reduce((total, item) => total + item.sources.length, 0);
+    const links = body.items.reduce((total, item) => total + item.listen.length + (item.sources.some(s => s.source === 'musicbrainz') ? 1 : 0), 0);
     assert.equal(panel.match(/ target="_blank"/g).length, links);
 });
 
@@ -163,7 +163,8 @@ test('a title containing markup appears nowhere in the row unescaped', () => {
 const QUOTED_TITLE = `"'><img src=x onerror=alert(1)>`;
 
 test('a title containing quotes is escaped in every place the row writes it', () => {
-    assert.equal((renderedWithTitle(QUOTED_TITLE).match(/&quot;&#39;&gt;&lt;img src=x onerror=alert\(1\)&gt;/g) ?? []).length, 5);
+    // Five places, and one more for each Listen link of the row, whose aria-label names the title (013).
+    assert.equal((renderedWithTitle(QUOTED_TITLE).match(/&quot;&#39;&gt;&lt;img src=x onerror=alert\(1\)&gt;/g) ?? []).length, 5 + fixture('releases.json').items[0].listen.length);
 });
 
 // 007 US2: the cover box each row opens with. The markup is read as a string; what a browser does
@@ -227,26 +228,28 @@ test('A12: an Archive-tab row writes Restore inside .nr-actions, under the same 
     assert.match(panel, /<div class="nr-actions"><button type="button" data-action="Restore"/);
 });
 
-/** Where each source link of the row with `id` points, as a browser reads it, in order. */
-const sourceLinks = (panel, id) => [...rowOf(panel, id).matchAll(/<a href="([^"]*)" target="_blank"/g)].map(([, href]) => decoded(href));
+/** Where each link of the row with `id` points, as a browser reads it, in order. */
+const sourceLinks = (panel, id) => [...rowOf(panel, id).matchAll(/<a href="([^"]*)"[^>]*target="_blank"/g)].map(([, href]) => decoded(href));
 
-// U70, characterization (maintainer decision T083): the source links predate 007. This pins what they
-// already do, so a change to where they point fails here.
-test('U70: each source link of a row points at its source URL, in order', () => {
+/** The addresses a row is expected to link to: its Listen links in order, then its MusicBrainz source when it has one (spec 013). */
+const expectedLinks = item => [...item.listen.map(l => l.url), ...item.sources.filter(s => s.source === 'musicbrainz').map(s => s.url)];
+
+// U70, characterization (maintainer decision T083), updated by 013: the links point at their address, in order.
+test('U70: each link of a row points at its address, Listen links first and the MusicBrainz link last', () => {
     const body = fixture('releases.json');
     const { panel } = renderedList(body);
     const hrefs = item => sourceLinks(panel, item.id);
 
-    assert.deepEqual(body.items.map(hrefs), body.items.map(item => item.sources.map(source => source.url)));
+    assert.deepEqual(body.items.map(hrefs), body.items.map(expectedLinks));
 });
 
-// 007 T091 group A, characterization (BASELINE).
-test('U77: a release with three sources shows three links, in order', () => {
+// 007 T091 group A, characterization (BASELINE), updated by 013.
+test('U77: a release with four Listen links shows four Listen links in order, then the MusicBrainz link', () => {
     const body = fixture('releases.json');
-    const three = { ...body.items[0], sources: [...body.items[0].sources, { source: 'musicbrainz', url: 'https://musicbrainz.org/release-group/00000000-0000-0000-0000-000000000199' }] };
-    const { panel } = renderedList({ ...body, items: [three] });
+    const four = { ...body.items[0], listen: [...body.items[0].listen, { service: 'YouTube', url: 'https://www.youtube.com/watch?v=199' }] };
+    const { panel } = renderedList({ ...body, items: [four] });
 
-    assert.deepEqual(sourceLinks(panel, three.id), three.sources.map(source => source.url));
+    assert.deepEqual(sourceLinks(panel, four.id), expectedLinks(four));
 });
 
 // 007 T091 group B, characterization (BASELINE): the page shows the right words. Only the sentences no
@@ -306,15 +309,63 @@ test('U82: one missing track is counted in the singular', () => {
     assert.match(renderedList(one).panel, /<summary>1 missing track<\/summary>/);
 });
 
-test('U83: the source links read MusicBrainz and Deezer', () => {
-    assert.deepEqual([...rowOf(renderedList(fixture('releases.json')).panel, 101).matchAll(/target="_blank"[^>]*>([^<]*)<\/a>/g)].map(([, text]) => text), ['MusicBrainz', 'Deezer']);
+test('U83: the links read the service names, then MusicBrainz', () => {
+    assert.deepEqual([...rowOf(renderedList(fixture('releases.json')).panel, 101).matchAll(/target="_blank"[^>]*>([^<]*)<\/a>/g)].map(([, text]) => text), ['Bandcamp', 'Deezer', 'Spotify', 'MusicBrainz']);
 });
 
 // 007 T091 group C, characterization (BASELINE).
-test('U88: every source link opens in a new tab without access to the page', () => {
+test('U88: every link opens in a new tab without access to the page', () => {
     const body = fixture('releases.json');
     const { panel } = renderedList(body);
     const links = [...panel.matchAll(/<a href="[^"]*"( [^>]*)>/g)].map(([, rest]) => rest).filter(rest => rest.includes('target'));
 
-    assert.deepEqual(links, body.items.flatMap(item => item.sources.map(() => ' target="_blank" rel="noopener"')));
+    assert.equal(links.length, body.items.flatMap(expectedLinks).length);
+    assert.ok(links.every(rest => rest.includes(' target="_blank" rel="noopener"')));
+});
+
+// 013 US1: Listen links, named for their service, in the order the server sends.
+const rowLinks = (panel, id) => [...rowOf(panel, id).matchAll(/<a href="([^"]*)"([^>]*)>([^<]*)<\/a>/g)].map(([, href, rest, text]) => ({ href: decoded(href), rest, text }))
+    .filter(link => link.rest.includes('target'));
+
+test('U90: a Listen link has its service as text, its address as href and an aria-label naming the title and the service', () => {
+    const body = fixture('releases.json');
+    const links = rowLinks(renderedList(body).panel, 101);
+
+    assert.deepEqual(links.slice(0, 3).map(l => [l.text, l.href]), body.items[0].listen.map(l => [l.service, l.url]));
+    assert.ok(links.slice(0, 3).every((l, i) => l.rest.includes(` aria-label="Listen to Closer to Grey on ${body.items[0].listen[i].service}"`)));
+});
+
+test('U91: a card with no Listen link writes no Listen link and no empty element for it', () => {
+    const body = fixture('releases.json');
+    const links = rowLinks(renderedList({ ...body, items: [{ ...body.items.find(i => i.id === 104), listen: [] }] }).panel, 104);
+
+    assert.deepEqual(links.map(l => l.text), ['MusicBrainz']);
+    assert.doesNotMatch(renderedList({ ...body, items: [{ ...body.items[3], listen: [] }] }).panel, /aria-label="Listen/);
+});
+
+// 013 US2: one row, Listen links first, one small MusicBrainz link, never a Deezer source link.
+test('U92: a release at both sources writes the MusicBrainz link once, after the Listen links, with the small-link class', () => {
+    const links = rowLinks(renderedList(fixture('releases.json')).panel, 101);
+    const musicBrainz = links.filter(l => l.text === 'MusicBrainz');
+
+    assert.equal(musicBrainz.length, 1);
+    assert.equal(links.at(-1), musicBrainz[0]);
+    assert.match(musicBrainz[0].rest, / class="nr-source"/);
+    assert.ok(links.filter(l => l !== musicBrainz[0]).every(l => !l.rest.includes('nr-source')));
+});
+
+test('U93: a release that only Deezer lists writes its Deezer Listen link and no small source link', () => {
+    const links = rowLinks(renderedList(fixture('releases.json')).panel, 103);
+
+    assert.deepEqual(links.map(l => l.text), ['Deezer']);
+    assert.doesNotMatch(links[0].rest, /nr-source/);
+});
+
+test('U94: no card writes a Deezer link that is not a Listen link', () => {
+    const body = fixture('releases.json');
+    const { panel } = renderedList(body);
+    const deezerLinks = body.items.flatMap(item => rowLinks(panel, item.id).filter(l => l.text === 'Deezer'));
+
+    assert.equal(deezerLinks.length, body.items.flatMap(item => item.listen.filter(l => l.service === 'Deezer')).length);
+    assert.ok(deezerLinks.every(l => l.rest.includes('aria-label="Listen to ')));
 });

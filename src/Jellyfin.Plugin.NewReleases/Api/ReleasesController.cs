@@ -3,6 +3,7 @@ using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Extensions.Json;
 using Jellyfin.Plugin.NewReleases.Configuration;
+using Jellyfin.Plugin.NewReleases.Matching;
 using Jellyfin.Plugin.NewReleases.Model;
 using Jellyfin.Plugin.NewReleases.ScheduledTasks;
 using Jellyfin.Plugin.NewReleases.Sources;
@@ -293,6 +294,10 @@ public sealed class ReleasesController : ControllerBase
         r.Archived is { } decision ? new ArchivedDto(decision.Kind.ToString(), decision.DecidedAt) : null,
         CoversOf(r.Sources),
         r.ArtistUnfollowed,
+        ListenLinks.Build(
+            r.Sources.Where(s => s.Source != SourceLimits.Deezer).SelectMany(s => s.ListenUrls),
+            r.Sources.Where(s => s.Source == SourceLimits.Deezer).SelectMany(s => s.ListenUrls))
+            .Select(l => new ListenLinkDto(l.Service, l.Url)).ToList(),
         r.ArtistId);
 
     /// <summary>One cover URL per source link, Deezer's first (007 FR-006, FR-006a, research R6). The browser loads them; the server never does (FR-008).</summary>

@@ -68,13 +68,18 @@ public sealed class DeezerSource : IReleaseSource
         var items = json.RootElement.GetProperty("data").EnumerateArray().Select(album =>
         {
             var (primary, secondaries) = ReleaseTypeMapper.MapDeezer(album.GetProperty("record_type").GetString());
+            var link = album.GetProperty("link").GetString() ?? string.Empty;
             return new CatalogueItem(
                 album.GetProperty("id").GetInt64().ToString(CultureInfo.InvariantCulture),
                 album.GetProperty("title").GetString() ?? string.Empty,
-                album.GetProperty("link").GetString() ?? string.Empty,
+                link,
                 primary,
                 secondaries,
-                album.TryGetProperty("release_date", out var date) && date.GetString() is { Length: > 0 } text && text != "0000-00-00" ? text : null);
+                album.TryGetProperty("release_date", out var date) && date.GetString() is { Length: > 0 } text && text != "0000-00-00" ? text : null)
+            {
+                // Spec 013 R5: the album's own page is a Deezer Listen link, when it is a web address.
+                ListenUrls = Uri.TryCreate(link, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) ? [link] : [],
+            };
         }).ToList();
         return new CataloguePage(items, NextIndex(json.RootElement), json.RootElement.TryGetProperty("total", out var total) ? total.GetInt32() : items.Count);
     }

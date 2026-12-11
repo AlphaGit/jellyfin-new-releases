@@ -30,7 +30,11 @@ public sealed record ReleaseDto(
     ArchivedDto? Archived,
     IReadOnlyList<string> Covers,
     bool ArtistUnfollowed,
+    IReadOnlyList<ListenLinkDto> Listen,
     long ArtistId = 0);
+
+/// <summary>Spec 013: one free-streaming link, named for its service.</summary>
+public sealed record ListenLinkDto(string Service, string Url);
 
 public sealed record ComparedEditionDto(string Source, string Title);
 

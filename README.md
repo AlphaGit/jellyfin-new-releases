@@ -20,6 +20,10 @@ sources, decides ownership by comparing track lists, and shows the result in the
   artist, type, state and date range, and can **Ignore** a release or mark it **Have it**. Those
   decisions move it to the shared **Archive**; **Restore** undoes them. Decisions are shared by
   every user of the server.
+- Each release shows **Listen links**: one link per free-streaming service where it can be heard
+  (Bandcamp, Deezer, Spotify, SoundCloud, YouTube, then others), taken from MusicBrainz's
+  "free streaming" links and from the release's Deezer page, plus one small link to MusicBrainz. The
+  daily Refresh adds MusicBrainz's links as it reaches each artist.
 - Users see releases only for artists in music libraries they are allowed to access.
 
 ## What leaves the server

@@ -132,26 +132,30 @@ const LIST = ['div.nr-list[class]', 'h2[]'];
 const COVER = ['div.nr-cover[class]', 'img[alt data-fallback height loading referrerpolicy src width]'];
 const ARTIST_BUTTON = 'button.nr-artist-action[aria-label class data-artist-action data-artist-id data-artist-name type]';
 const DETAILS_COLUMN = ['div[]', 'div.nr-title[class]', 'div.nr-artist[class]', 'a[href]', ARTIST_BUTTON, 'div.nr-meta[class]', 'span.nr-badge[class]', 'span[]', 'span.nr-badge.nr-badge-state[class role]'];
-const LINK = 'a[href rel target]';
+const LISTEN = 'a[aria-label href rel target]';
+const SOURCE = 'a.nr-source[class href rel target]';
 const BUTTON = 'button[aria-label data-action type]';
 const EMPTY = ['p.nr-empty[class]'];
 
 const TEMPLATES = [
-    // Release 101 has two sources (two links); the List tab offers three buttons: Want it, Ignore and Have it.
+    // Release 101 has three Listen links and a MusicBrainz source (four links); the List tab offers three buttons: Want it, Ignore and Have it.
     ['a Missing release at both sources, in the List tab', () => panelFor(only(101)),
-        [...LIST, 'article.nr-row[class data-id data-title]', ...COVER, ...DETAILS_COLUMN, 'div.nr-links[class]', LINK, LINK, 'div.nr-actions[class]', BUTTON, BUTTON, BUTTON]],
-    // Release 102 has two missing tracks (two list items), a compared edition (the paragraph) and one source.
+        [...LIST, 'article.nr-row[class data-id data-title]', ...COVER, ...DETAILS_COLUMN, 'div.nr-links[class]', LISTEN, LISTEN, LISTEN, SOURCE, 'div.nr-actions[class]', BUTTON, BUTTON, BUTTON]],
+    // Release 102 has two missing tracks (two list items), a compared edition (the paragraph), one Listen link and a MusicBrainz source.
     ['an Incomplete release with a compared edition, in the List tab', () => panelFor(only(102)),
         [...LIST, 'article.nr-row[class data-id data-title]', ...COVER, ...DETAILS_COLUMN, 'details[]', 'summary[]', 'ul[]', 'li[]', 'li[]', 'p[]',
-            'div.nr-links[class]', LINK, 'div.nr-actions[class]', BUTTON, BUTTON, BUTTON]],
-    // Release 104 is archived (the extra badge) and has one source; the Archive tab offers two buttons, Restore and Want it.
+            'div.nr-links[class]', LISTEN, SOURCE, 'div.nr-actions[class]', BUTTON, BUTTON, BUTTON]],
+    // Release 104 is archived (the extra badge) and has a MusicBrainz source and no Listen link; the Archive tab offers two buttons, Restore and Want it.
     ['an archived release, in the Archive tab', () => panelFor(only(104), true),
-        [...LIST, 'article.nr-row[class data-id data-title]', ...COVER, ...DETAILS_COLUMN, 'span.nr-badge[class]', 'div.nr-links[class]', LINK, 'div.nr-actions[class]', BUTTON, BUTTON]],
+        [...LIST, 'article.nr-row[class data-id data-title]', ...COVER, ...DETAILS_COLUMN, 'span.nr-badge[class]', 'div.nr-links[class]', SOURCE, 'div.nr-actions[class]', BUTTON, BUTTON]],
     // The Want it tab offers three buttons, Have it, Ignore and Restore, and no archived badge.
     ['a release in the Want it tab', () => panelFor(only(101), false, true),
-        [...LIST, 'article.nr-row[class data-id data-title]', ...COVER, ...DETAILS_COLUMN, 'div.nr-links[class]', LINK, LINK, 'div.nr-actions[class]', BUTTON, BUTTON, BUTTON]],
+        [...LIST, 'article.nr-row[class data-id data-title]', ...COVER, ...DETAILS_COLUMN, 'div.nr-links[class]', LISTEN, LISTEN, LISTEN, SOURCE, 'div.nr-actions[class]', BUTTON, BUTTON, BUTTON]],
     ['a release with no cover', () => panelFor(only(101, { covers: [] })),
-        [...LIST, 'article.nr-row[class data-id data-title]', 'div.nr-cover[class]', ...DETAILS_COLUMN, 'div.nr-links[class]', LINK, LINK, 'div.nr-actions[class]', BUTTON, BUTTON, BUTTON]],
+        [...LIST, 'article.nr-row[class data-id data-title]', 'div.nr-cover[class]', ...DETAILS_COLUMN, 'div.nr-links[class]', LISTEN, LISTEN, LISTEN, SOURCE, 'div.nr-actions[class]', BUTTON, BUTTON, BUTTON]],
+    // 013: a release only Deezer lists has one Listen link and no small link; a release with no Listen link and no source has an empty row.
+    ['a release only Deezer lists', () => panelFor(only(103)),
+        [...LIST, 'article.nr-row[class data-id data-title]', ...COVER, ...DETAILS_COLUMN, 'div.nr-links[class]', LISTEN, 'div.nr-actions[class]', BUTTON, BUTTON, BUTTON]],
     // 011: the Unfollowed artists tab writes, per artist, a row with the name link and the Follow button; artists.json holds two artists.
     ['the Unfollowed artists tab', () => unfollowedPanel(fixture('artists.json')),
         [...LIST.slice(0, 1), 'article.nr-artist-row[class]', 'div.nr-title[class]', 'a[href]', ARTIST_BUTTON, 'article.nr-artist-row[class]', 'div.nr-title[class]', 'a[href]', ARTIST_BUTTON]],

@@ -32,3 +32,4 @@ Hand-edited values (the live API did not produce the scenario on the recording d
 - `musicbrainz/editions_two_official.json`: a bonus track appended to the second edition (the "extra track" scenario).
 - `musicbrainz/error_503_retry_after.txt`, `deezer/error_quota.json`: written by hand from the documented error bodies.
 - `deezer/artist_albums_unknown_date.json`: first row's `release_date` set to `0000-00-00`.
+- `musicbrainz/releases_listen_links.json` (spec 013): synthetic, in the shape of a `release?artist=…&inc=release-groups+artist-credits+url-rels` page. Ids are fixture values. It holds two releases of one release group with `free streaming` links (Spotify, Bandcamp, Deezer, one `javascript:` address), a paid-only group, a group with an empty `relations`, and a group with no `relations` key.

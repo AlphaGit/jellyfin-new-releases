@@ -192,6 +192,17 @@ public sealed class DeezerSourceTests : IAsyncLifetime
         Assert.All(page.Items, i => Assert.Equal($"https://www.deezer.com/album/{i.SourceReleaseId}", i.Url));
     }
 
+    /// <summary>Spec 013 R5: a Deezer album's own link is its Listen address, and only when it is an http or https address.</summary>
+    [Fact]
+    public async Task FetchCataloguePageAsync_ListenUrls_IsTheAlbumLinkWhenItIsHttp()
+    {
+        _h.Fixture(Albums27, "deezer/artist_albums_unknown_date.json");
+
+        var page = await Source().FetchCataloguePageAsync("27", 0, CancellationToken.None);
+
+        Assert.All(page.Items, i => Assert.Equal([$"https://www.deezer.com/album/{i.SourceReleaseId}"], i.ListenUrls));
+    }
+
     [Fact]
     public async Task FetchEditionsAsync_TracksAcrossTwoPages_ComeBackAsOneEditionTitledAsTheAlbum()
     {

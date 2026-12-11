@@ -90,7 +90,11 @@ public sealed record ListedRelease(
     bool ArtistUnfollowed = false,
     long ArtistId = 0);
 
-public sealed record SourceLink(string Source, string Url, string SourceReleaseId);
+public sealed record SourceLink(string Source, string Url, string SourceReleaseId, IReadOnlyList<string>? ListenLinks = null)
+{
+    /// <summary>Spec 013: the entry's Listen addresses; empty when none.</summary>
+    public IReadOnlyList<string> ListenUrls => ListenLinks ?? [];
+}
 
 public sealed record ComparedEdition(string Source, string Title);
 

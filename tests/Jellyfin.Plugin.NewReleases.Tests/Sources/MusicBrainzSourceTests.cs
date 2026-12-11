@@ -256,10 +256,25 @@ public sealed class MusicBrainzSourceTests : IAsyncLifetime
         Assert.Equal(
             [
                 "https://musicbrainz.org/ws/2/artist?query=artist:%22Daft%20Punk%22&limit=5&fmt=json",
-                $"https://musicbrainz.org/ws/2/release?artist={DaftPunkMbid}&status=official&inc=release-groups+artist-credits&limit=100&offset=0&fmt=json",
+                $"https://musicbrainz.org/ws/2/release?artist={DaftPunkMbid}&status=official&inc=release-groups+artist-credits+url-rels&limit=100&offset=0&fmt=json",
                 "https://musicbrainz.org/ws/2/release?release-group=48117b90-a16e-34ca-a514-19c702df1158&status=official&inc=recordings+media&limit=25&offset=0&fmt=json",
             ],
             _h.RequestedUrls);
+    }
+
+    /// <summary>Spec 013 R2: only free-streaming http/https links reach ListenUrls; a group's releases on one page union; paid, purchase and database links are ignored.</summary>
+    [Fact]
+    public async Task FetchCataloguePageAsync_ListenUrls_AreTheFreeStreamingHttpLinksOfEveryReleaseOfTheGroup()
+    {
+        _h.Fixture(ReleaseBrowse, "musicbrainz/releases_listen_links.json");
+
+        var page = await Source().FetchCataloguePageAsync(DaftPunkMbid, 0, CancellationToken.None);
+
+        Assert.Equal(["Free Streams", "Paid Only", "No Relations", "No Key"], page.Items.Select(i => i.Title));
+        Assert.Equal(
+            ["https://artist.bandcamp.com/album/free-streams", "https://open.spotify.com/album/zzz", "https://www.deezer.com/album/42"],
+            page.Items[0].ListenUrls.Order());
+        Assert.All(page.Items.Skip(1), i => Assert.Empty(i.ListenUrls));
     }
 
     /// <summary>A failing source is a Failed outcome for the pair (FR-014), never a silent Unmatched or an empty catalogue.</summary>
@@ -297,7 +312,7 @@ public sealed class MusicBrainzSourceTests : IAsyncLifetime
 
         await Source().FetchCataloguePageAsync($"{SevenLions};{KillTheNoise}", 0, CancellationToken.None);
 
-        Assert.Equal([$"https://musicbrainz.org/ws/2/release?artist={SevenLions}&status=official&inc=release-groups+artist-credits&limit=100&offset=0&fmt=json"], _h.RequestedUrls);
+        Assert.Equal([$"https://musicbrainz.org/ws/2/release?artist={SevenLions}&status=official&inc=release-groups+artist-credits+url-rels&limit=100&offset=0&fmt=json"], _h.RequestedUrls);
     }
 
     /// <summary>009 US2-AS2: only releases credited to every ID are kept; another credited artist is allowed.</summary>
