@@ -11,10 +11,11 @@ better match, and emits one library artist per fitting item. Storage, API, page 
 they are: the upsert already rewrites `jellyfin_id` for an existing key on every scan, so stored rows
 heal on the next Refresh (R1).
 
-1. **Match** (R2): for an album artist, find Jellyfin artist items by (a) MusicBrainz artist id, else
-   (b) the existing `TitleNormalizer.NormalizeName`, else (c) letters and digits only. The first
-   pass that finds any item wins, and all items it finds are used.
-2. **Split** (R3): one snapshot per matched item. The lowest Jellyfin id keeps the artist key already
+1. **Match** (R2): for an album artist, find Jellyfin artist items by (a) the existing
+   `TitleNormalizer.NormalizeName`, else (b) letters and digits only, else (c) the albums' MusicBrainz
+   artist id (one item). The first pass that finds any item wins. The artist key and stored MusicBrainz
+   id keep their old rule; the match sets the Jellyfin id only.
+2. **Split** (R3): one snapshot per item that fits by name. The lowest Jellyfin id keeps the artist key already
    in use (MBID, else `name:<normalized name>`). Each other item gets that key plus `#` and its
    Jellyfin id.
 3. **No match**: unchanged (`Guid.Empty`). Not a planned case (spec Clarifications).

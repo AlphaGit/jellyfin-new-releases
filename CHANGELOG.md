@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.5.3 — 2026-12-10
+
+### Fixed
+
+- **0.5.2 listed extra artists.** Jellyfin sometimes gives several unrelated artists the MusicBrainz
+  id of a collaboration, and 0.5.2 listed each of them as an artist of its own (for example "Epica"
+  next to "Epica & Therion"). An artist is now found by its name first, and the id is used only when
+  no name fits. The next refresh removes the extra artists. Artists that Jellyfin really lists twice
+  under one name are still listed twice.
+
 ## 0.5.2 — 2026-12-10
 
 ### Fixed

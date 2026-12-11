@@ -114,16 +114,44 @@ public class LibraryScannerTests
     }
 
     [Fact]
-    public void Scan_AnMbidFromTheAlbumsPicksTheItemWithThatMbid_WhateverTheNames_AndBeatsANameFit()
+    public void Scan_WhenNoItemFitsTheName_TheItemWithTheAlbumsMbidIsUsed()
     {
         const string mbid = "056e4f3e-d505-4dad-8ec1-d04f521cbb56";
-        _library.Artist("Daft Punk"); // name fits, other identifier
-        var byMbid = _library.Artist("Daft Punk (duo)", mbid);
+        var byMbid = _library.Artist("Thomas Bangalter and Guy-Manuel", mbid);
         _library.Album("Discovery", "Daft Punk", Library, mbAlbumArtist: mbid);
 
         var artist = Assert.Single(Scan().Artists);
 
         Assert.Equal(byMbid.Id, artist.JellyfinId);
+    }
+
+    /// <summary>Jellyfin can give several unrelated artist items the MusicBrainz id of a collaboration. Only the item that fits the name is the artist (the server had 54 such items).</summary>
+    [Fact]
+    public void Scan_ItemsSharingACollaborationMbid_AreNotSplit_TheNameFittingOneIsUsed()
+    {
+        const string mbid = "9fd27863-4b89-4dc4-9368-6d4b01f9ab7a";
+        var pair = _library.Artist("Mantis, Rekoil", mbid);
+        _library.Artist("Mantis", mbid);
+        _library.Artist("Rekoil", mbid);
+        _library.Album("Collab", "Mantis & Rekoil", Library, mbAlbumArtist: mbid);
+
+        var artist = Assert.Single(Scan().Artists);
+
+        Assert.Equal(pair.Id, artist.JellyfinId);
+        Assert.Equal(mbid, artist.ArtistKey);
+    }
+
+    [Fact]
+    public void Scan_SeveralItemsFitOnlyByTheMbid_TheLowestIdIsUsedAndNothingIsSplit()
+    {
+        const string mbid = "056e4f3e-d505-4dad-8ec1-d04f521cbb56";
+        var a = _library.Artist("Member One", mbid);
+        var b = _library.Artist("Member Two", mbid);
+        _library.Album("Collab", "The Band", Library, mbAlbumArtist: mbid);
+
+        var artist = Assert.Single(Scan().Artists);
+
+        Assert.Equal(a.Id.CompareTo(b.Id) < 0 ? a.Id : b.Id, artist.JellyfinId);
     }
 
     [Fact]

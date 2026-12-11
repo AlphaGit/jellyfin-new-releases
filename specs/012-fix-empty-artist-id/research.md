@@ -14,9 +14,16 @@ rows have artist items under a slightly different name.
 
 ## R2. Matching
 
-**Decision**: three passes in order, stopping at the first that finds any item: MusicBrainz artist
-id (equal ids), then `TitleNormalizer.NormalizeName` equality, then equality after keeping only
-letters and digits (accents removed, lower case). The scan builds the three indexes once per run.
+**Decision**: three passes in order, stopping at the first that finds any item:
+`TitleNormalizer.NormalizeName` equality, then equality after keeping only letters and digits
+(accents removed, lower case), then, only if both found nothing, the album artist's MusicBrainz id
+(the lowest Jellyfin id of the items carrying it, one item, no split). The scan builds the three
+indexes once per run. The artist key and the stored MusicBrainz id are taken as before this feature
+(the exact-name item, else the albums); the passes decide the Jellyfin id only.
+
+**Found on the server (0.5.1, 0.5.2)**: an id pass first split 54 unrelated items that share a
+collaboration's id (for example "Epica" next to "Epica & Therion"), and taking the key from a looser
+match moved stored decisions to a new key. Hence the order and the key rule above.
 
 **Rationale**: checked against the server's 1518 artist items: the name pass fixes 17 of the 20
 affected artists and the letters-and-digits pass the other 3. Doing it only as a fallback keeps a

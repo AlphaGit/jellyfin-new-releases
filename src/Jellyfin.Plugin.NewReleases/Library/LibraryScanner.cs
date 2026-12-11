@@ -32,8 +32,9 @@ public sealed class LibraryScanner
             .OfType<MusicAlbum>()
             .ToList();
 
-        // Spec 012: find the artist item of an album artist by MusicBrainz id, else by the key normalizer, else by letters and
-        // digits only. The first pass that finds any item wins; every item it finds becomes its own library artist (R2, R3).
+        // Spec 012: find the artist item of an album artist by the key normalizer, else by letters and digits only, else by the
+        // albums' MusicBrainz id. The first pass that finds any item wins. Items that fit by name each become their own library
+        // artist (R2, R3); an id match is one item.
         var itemsByMbid = artistItems.Where(a => ProviderId(a, MetadataProvider.MusicBrainzArtist) is not null)
             .ToLookup(a => ProviderId(a, MetadataProvider.MusicBrainzArtist)!, StringComparer.OrdinalIgnoreCase);
         var itemsByName = artistItems.ToLookup(a => FoldKey(a.Name, TitleNormalizer.NormalizeName));
@@ -43,15 +44,16 @@ public sealed class LibraryScanner
         foreach (var group in albums.SelectMany(album => album.AlbumArtists.Select(name => (Name: name, Album: album))).GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
         {
             var albumMbid = group.Select(x => ProviderId(x.Album, MetadataProvider.MusicBrainzAlbumArtist)).FirstOrDefault(id => id is not null);
-            var found = albumMbid is null ? [] : itemsByMbid[albumMbid].ToList();
-            if (found.Count == 0)
-            {
-                found = itemsByName[FoldKey(group.Key, TitleNormalizer.NormalizeName)].ToList();
-            }
-
+            var found = itemsByName[FoldKey(group.Key, TitleNormalizer.NormalizeName)].ToList();
             if (found.Count == 0)
             {
                 found = itemsByLetters[FoldKey(group.Key, LettersAndDigits)].ToList();
+            }
+
+            if (found.Count == 0 && albumMbid is not null)
+            {
+                // Jellyfin can give several unrelated items the id of a collaboration, so an id alone names one item, never a split.
+                found = itemsByMbid[albumMbid].OrderBy(a => a.Id).Take(1).ToList();
             }
 
             var items = found.OrderBy(a => a.Id).Cast<MusicArtist?>().DefaultIfEmpty(null).ToList(); // no item: one snapshot with the empty id, as before

@@ -74,8 +74,8 @@ is "Álex Ubago". Confirm that the stored artist has the id of the Jellyfin arti
    (look-alike hyphens, apostrophes, dots), **When** the library is scanned, **Then** the library
    artist gets the id of that Jellyfin artist.
 3. **Given** an album artist and a Jellyfin artist that carry the same MusicBrainz artist id but
-   different names, **When** the library is scanned, **Then** the library artist gets the id of
-   that Jellyfin artist.
+   different names, and no Jellyfin artist fits the name, **When** the library is scanned, **Then**
+   the library artist gets the id of that Jellyfin artist.
 4. **Given** two different Jellyfin artists that both fit a name, **When** the library is scanned,
    **Then** both are kept as separate library artists, as FR-003 says.
 
@@ -110,7 +110,11 @@ the Release, the decision and the Unfollow are unchanged.
 - **Several album artist spellings for one artist.** The scan already merges entries that share a
   key. The id of the merged artist must be the matched Jellyfin id, not the first entry's empty one.
 - **Jellyfin artist exists, the album artist has no MusicBrainz id.** Name matching alone decides.
-- **MusicBrainz id conflicts with the name match.** The MusicBrainz id wins, because it is exact.
+- **MusicBrainz id conflicts with the name match.** The name fit wins. Several unrelated Jellyfin
+  artists can share one collaboration's id, so the id alone cannot name the artist.
+- **The artist key and MusicBrainz id stored for an artist keep the rule they had before this feature**
+  (the exact-name item's id, else the albums' id, else the name). Finding a Jellyfin artist by a
+  looser name sets only the Jellyfin id.
 - **The artist key must not change.** It is derived from the MusicBrainz id, else the normalized
   name, and decisions and Unfollow hang off it. This feature never rewrites it.
 - **Names that normalize to nothing.** An artist name made only of punctuation matches by exact
@@ -128,11 +132,12 @@ the Release, the decision and the Unfollow are unchanged.
   differ only by case, accents, or punctuation. It MUST compare names with the existing name
   normalizer first, and only for an album artist that finds no match, compare again using letters and
   digits only.
-- **FR-002**: When the album artist and the Jellyfin artist carry the same MusicBrainz artist id,
-  the scan MUST match them whatever their names are, and this match MUST take precedence over a
-  name match.
-- **FR-003**: When more than one Jellyfin artist fits an album artist (by name, or by the same
-  MusicBrainz id), the scan MUST keep every one of them as its own library artist. The one with the
+- **FR-002**: When no Jellyfin artist fits the album artist by name, and the album artist carries a
+  MusicBrainz artist id that a Jellyfin artist also carries, the scan MUST match them whatever their
+  names are. When several Jellyfin artists carry that id, the scan MUST use the one with the lowest
+  Jellyfin id and MUST NOT split. An id match never overrides a name fit: Jellyfin can give
+  unrelated artists the id of a collaboration (54 such artists on the user's server).
+- **FR-003**: When more than one Jellyfin artist fits an album artist by name, the scan MUST keep every one of them as its own library artist. The one with the
   lowest Jellyfin id keeps the artist key the album artist already has. Each other one gets that key
   followed by its own Jellyfin id. A key, once given, is the same on every later scan.
 - **FR-004**: After a Refresh, every stored artist MUST have the id of its matching Jellyfin artist,
