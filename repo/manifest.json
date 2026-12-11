@@ -8,6 +8,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.6.0.0",
+                "changelog": "### Added\n\n- **Listen links on every release.** A release now shows one link for each free-streaming service\n  where it can be heard, such as Bandcamp, Deezer, Spotify, SoundCloud and YouTube, in that order.\n  The links come from MusicBrainz's \"free streaming\" links and from a release's Deezer page, so a\n  release only Deezer lists has one too. Links to paid services are not shown. The first refresh after\n  the upgrade fills in MusicBrainz's links as it reaches each artist; Deezer's are there at once.\n\n### Changed\n\n- **A quieter link row.** The row of source links is now one row: the Listen links, then one small\n  MusicBrainz link. The separate Deezer link is gone, because Deezer is a Listen link.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/AlphaGit/jellyfin-new-releases/releases/download/v0.6.0/new-releases.zip",
+                "checksum": "a674cda3b4abea4b161985a9b90c6e10",
+                "timestamp": "2026-12-11T23:02:11Z"
+            },
+            {
                 "version": "0.5.3.0",
                 "changelog": "### Fixed\n\n- **0.5.2 listed extra artists.** Jellyfin sometimes gives several unrelated artists the MusicBrainz\n  id of a collaboration, and 0.5.2 listed each of them as an artist of its own (for example \"Epica\"\n  next to \"Epica & Therion\"). It also listed an artist twice when Jellyfin holds two artists with the\n  same name. An artist is now found by its name first, and the MusicBrainz id is used only when no\n  name fits. When several Jellyfin artists fit, the one with the lowest id is used. The next refresh\n  removes the extra artists.",
                 "targetAbi": "12.0.0.0",
