@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.6.1 — 2026-12-12
+
+### Changed
+
+- **A tidier filter bar.** The Artist filter is now an autocomplete: type to see matching artists
+  and pick one. The Type and State lists and the date fields are styled for the dark theme, and the
+  date picker icon is visible. Release cards and year headings now share the filter bar's width.
+  Artist names in the Unfollowed artists tab are easier to read.
+
 ## 0.6.0 — 2026-12-11
 
 ### Added
