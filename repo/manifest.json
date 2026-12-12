@@ -8,6 +8,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.6.1.0",
+                "changelog": "### Changed\n\n- **A tidier filter bar.** The Artist filter is now an autocomplete: type to see matching artists\n  and pick one. The Type and State lists and the date fields are styled for the dark theme, and the\n  date picker icon is visible. Release cards and year headings now share the filter bar's width.\n  Artist names in the Unfollowed artists tab are easier to read.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/AlphaGit/jellyfin-new-releases/releases/download/v0.6.1/new-releases.zip",
+                "checksum": "2ec20315a1cc97e645b88e25c2a9d511",
+                "timestamp": "2026-12-12T01:14:12Z"
+            },
+            {
                 "version": "0.6.0.0",
                 "changelog": "### Added\n\n- **Listen links on every release.** A release now shows one link for each free-streaming service\n  where it can be heard, such as Bandcamp, Deezer, Spotify, SoundCloud and YouTube, in that order.\n  The links come from MusicBrainz's \"free streaming\" links and from a release's Deezer page, so a\n  release only Deezer lists has one too. Links to paid services are not shown. The first refresh after\n  the upgrade fills in MusicBrainz's links as it reaches each artist; Deezer's are there at once.\n\n### Changed\n\n- **A quieter link row.** The row of source links is now one row: the Listen links, then one small\n  MusicBrainz link. The separate Deezer link is gone, because Deezer is a Listen link.",
                 "targetAbi": "12.0.0.0",
