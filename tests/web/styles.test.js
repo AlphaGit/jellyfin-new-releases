@@ -69,13 +69,23 @@ const STYLESHEET = [
     ['#nr-user-view .nr-filters[hidden]', 'display: none'], // 011
     ['#nr-user-view .nr-filter', 'min-width: 140px; flex: 1 1 140px'],
     ['#nr-user-view .nr-filter label', 'display: block; font-size: .78em; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .7; margin-bottom: .25em'],
-    ['#nr-user-view .nr-filter select, #nr-user-view .nr-filter input', 'width: 100%; box-sizing: border-box; padding: .4em .55em; border-radius: 4px; border: 1px solid rgba(127,127,127,.4); background: rgba(0,0,0,.25); color: inherit; font-size: .9em'],
+    ['#nr-user-view .nr-filter select, #nr-user-view .nr-filter input', 'width: 100%; box-sizing: border-box; padding: .4em .55em; border-radius: 4px; border: 1px solid rgba(127,127,127,.4); background: rgba(0,0,0,.25); color: inherit; font-size: .9em; color-scheme: dark'], // 014
+    ['#nr-user-view .nr-filter select', `appearance: none; padding-right: 2em; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23cfd8dc' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .7em center; background-size: .8em`], // 014
+    ['#nr-user-view .nr-filter select option', 'background: #202020; color: #eee'], // 014
+    ['#nr-user-view .nr-filter input[type="date"]', 'cursor: pointer'], // 014
+    ['#nr-user-view .nr-filter', 'position: relative'],
+    ['#nr-user-view .nr-suggest', 'position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: .2em 0 0; padding: .25em 0; list-style: none; max-height: 16em; overflow-y: auto; background: #202020; border: 1px solid rgba(127,127,127,.5); border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.5)'], // 014
+    ['#nr-user-view .nr-suggest[hidden]', 'display: none'], // 014
+    ['#nr-user-view .nr-suggest li', 'padding: .4em .7em; font-size: .9em; color: #eee; cursor: pointer'], // 014
+    ['#nr-user-view .nr-suggest li[aria-selected="true"], #nr-user-view .nr-suggest li:hover', 'background: #24405c'], // 014
+    ['#nr-user-view, #nr-user-view .nr-filters, #nr-user-view #nr-panel, #nr-user-view .nr-list, #nr-user-view .nr-row, #nr-user-view .nr-artist-row', 'box-sizing: border-box; min-width: 0; max-width: 100%'],
     ['#nr-user-view .nr-list', 'display: flex; flex-direction: column; gap: .5em'],
-    ['#nr-user-view .nr-row', 'display: grid; grid-template-columns: 64px 1fr auto; gap: .25em 1em; padding: .7em 1em; background: rgba(127,127,127,.08); border: 1px solid rgba(127,127,127,.25); border-radius: 6px'], // 007
+    ['#nr-user-view .nr-row', 'display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; overflow-wrap: anywhere; gap: .25em 1em; padding: .7em 1em; background: rgba(127,127,127,.08); border: 1px solid rgba(127,127,127,.25); border-radius: 6px'], // 007
     ['#nr-user-view .nr-cover', 'width: 64px; height: 64px; background: rgba(127,127,127,.18)'], // 007
     ['#nr-user-view .nr-cover img', 'display: block; width: 100%; height: 100%; object-fit: cover'], // 007
     ['#nr-user-view .nr-title', 'font-size: 1.1em; font-weight: 700'],
     ['#nr-user-view .nr-artist a', 'color: inherit'],
+    ['#nr-user-view .nr-artist-row a, #nr-user-view .nr-artist-row a:visited', 'color: #00a4dc'],
     ['#nr-user-view .nr-artist-action', 'margin-left: .6em; padding: 0; border: 0; background: transparent; color: inherit; font-size: .82em; text-decoration: underline; cursor: pointer'], // 011
     ['#nr-user-view .nr-artist-row', 'display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: .7em 1em; background: rgba(127,127,127,.08); border: 1px solid rgba(127,127,127,.25); border-radius: 6px'], // 011
     ['#nr-user-view .nr-meta', 'display: flex; flex-wrap: wrap; gap: .4em .8em; align-items: center; font-size: .85em; opacity: .9'],
@@ -233,7 +243,7 @@ test('U61: a cover image fills the box without stretching', () => {
 });
 
 test('U66: a card lays out the 64 px cover, then the details, then the actions', () => {
-    assert.equal(declarations('.nr-row')['grid-template-columns'], '64px 1fr auto');
+    assert.equal(declarations('.nr-row')['grid-template-columns'], '64px minmax(0, 1fr) auto');
 });
 
 test('A11: the List-tab buttons fill one shared column: .nr-actions stretches its buttons, and each is full width', () => {

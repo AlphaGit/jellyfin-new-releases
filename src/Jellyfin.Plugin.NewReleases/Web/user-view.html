@@ -10,13 +10,23 @@
         #nr-user-view .nr-filters[hidden] { display: none; }
         #nr-user-view .nr-filter { min-width: 140px; flex: 1 1 140px; }
         #nr-user-view .nr-filter label { display: block; font-size: .78em; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .7; margin-bottom: .25em; }
-        #nr-user-view .nr-filter select, #nr-user-view .nr-filter input { width: 100%; box-sizing: border-box; padding: .4em .55em; border-radius: 4px; border: 1px solid rgba(127,127,127,.4); background: rgba(0,0,0,.25); color: inherit; font-size: .9em; }
+        #nr-user-view .nr-filter select, #nr-user-view .nr-filter input { width: 100%; box-sizing: border-box; padding: .4em .55em; border-radius: 4px; border: 1px solid rgba(127,127,127,.4); background: rgba(0,0,0,.25); color: inherit; font-size: .9em; color-scheme: dark; }
+        #nr-user-view .nr-filter select { appearance: none; padding-right: 2em; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23cfd8dc' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .7em center; background-size: .8em; }
+        #nr-user-view .nr-filter select option { background: #202020; color: #eee; }
+        #nr-user-view .nr-filter input[type="date"] { cursor: pointer; }
+        #nr-user-view .nr-filter { position: relative; }
+        #nr-user-view .nr-suggest { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: .2em 0 0; padding: .25em 0; list-style: none; max-height: 16em; overflow-y: auto; background: #202020; border: 1px solid rgba(127,127,127,.5); border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+        #nr-user-view .nr-suggest[hidden] { display: none; }
+        #nr-user-view .nr-suggest li { padding: .4em .7em; font-size: .9em; color: #eee; cursor: pointer; }
+        #nr-user-view .nr-suggest li[aria-selected="true"], #nr-user-view .nr-suggest li:hover { background: #24405c; }
+        #nr-user-view, #nr-user-view .nr-filters, #nr-user-view #nr-panel, #nr-user-view .nr-list, #nr-user-view .nr-row, #nr-user-view .nr-artist-row { box-sizing: border-box; min-width: 0; max-width: 100%; }
         #nr-user-view .nr-list { display: flex; flex-direction: column; gap: .5em; }
-        #nr-user-view .nr-row { display: grid; grid-template-columns: 64px 1fr auto; gap: .25em 1em; padding: .7em 1em; background: rgba(127,127,127,.08); border: 1px solid rgba(127,127,127,.25); border-radius: 6px; }
+        #nr-user-view .nr-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; overflow-wrap: anywhere; gap: .25em 1em; padding: .7em 1em; background: rgba(127,127,127,.08); border: 1px solid rgba(127,127,127,.25); border-radius: 6px; }
         #nr-user-view .nr-cover { width: 64px; height: 64px; background: rgba(127,127,127,.18); }
         #nr-user-view .nr-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
         #nr-user-view .nr-title { font-size: 1.1em; font-weight: 700; }
         #nr-user-view .nr-artist a { color: inherit; }
+        #nr-user-view .nr-artist-row a, #nr-user-view .nr-artist-row a:visited { color: #00a4dc; }
         #nr-user-view .nr-artist-action { margin-left: .6em; padding: 0; border: 0; background: transparent; color: inherit; font-size: .82em; text-decoration: underline; cursor: pointer; }
         #nr-user-view .nr-artist-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: .7em 1em; background: rgba(127,127,127,.08); border: 1px solid rgba(127,127,127,.25); border-radius: 6px; }
         #nr-user-view .nr-meta { display: flex; flex-wrap: wrap; gap: .4em .8em; align-items: center; font-size: .85em; opacity: .9; }
@@ -47,7 +57,7 @@
     </div>
 
     <form class="nr-filters" role="search" aria-label="Filter releases" id="nr-filters">
-        <div class="nr-filter"><label for="nr-f-artist">Artist</label><input id="nr-f-artist" type="text" list="nr-f-artist-list" autocomplete="off" placeholder="All artists"><datalist id="nr-f-artist-list"></datalist></div>
+        <div class="nr-filter"><label for="nr-f-artist">Artist</label><input id="nr-f-artist" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nr-f-artist-list" autocomplete="off" placeholder="All artists"><ul id="nr-f-artist-list" class="nr-suggest" role="listbox" aria-label="Artists" hidden></ul></div>
         <div class="nr-filter"><label for="nr-f-type">Type</label>
             <select id="nr-f-type"><option value="">All types</option><option>Album</option><option>EP</option><option>Single</option><option>Compilation</option><option>Live</option><option>Remix</option><option>Soundtrack</option></select></div>
         <div class="nr-filter"><label for="nr-f-state">State</label>
@@ -79,6 +89,38 @@
             var filters = { artist: root.querySelector('#nr-f-artist'), type: root.querySelector('#nr-f-type'), state: root.querySelector('#nr-f-state'), from: root.querySelector('#nr-f-from'), to: root.querySelector('#nr-f-to') };
             var view = 'list'; // 'list' | 'wantit' | 'archive' | 'unfollowed'
             var artistIds = artistIndex([]), appliedArtistId;
+            var artistList = root.querySelector('#nr-f-artist-list'), artistNames = [], activeOption = -1;
+
+            function setOpen(open) {
+                artistList.hidden = !open;
+                filters.artist.setAttribute('aria-expanded', String(open));
+                if (!open) { activeOption = -1; filters.artist.setAttribute('aria-activedescendant', ''); }
+            }
+
+            /** The Artist filter's autocomplete: names that contain what was typed, those that start with it first, at most 50. */
+            function showSuggestions() {
+                var t = filters.artist.value.trim().toLowerCase();
+                var hits = artistNames.filter(function (n) { return n.toLowerCase().indexOf(t) === 0; })
+                    .concat(artistNames.filter(function (n) { return n.toLowerCase().indexOf(t) > 0; })).slice(0, 50);
+                artistList.innerHTML = hits.map(function (n, i) { return '<li role="option" id="nr-f-artist-' + i + '" data-name="' + esc(n) + '">' + esc(n) + '</li>'; }).join('');
+                setOpen(hits.length > 0);
+            }
+
+            function moveActive(step) {
+                var options = artistList.querySelectorAll('li');
+                if (!options.length) return;
+                if (activeOption >= 0) options[activeOption].setAttribute('aria-selected', 'false');
+                activeOption = (activeOption + step + options.length) % options.length;
+                options[activeOption].setAttribute('aria-selected', 'true');
+                filters.artist.setAttribute('aria-activedescendant', options[activeOption].id);
+                options[activeOption].scrollIntoView({ block: 'nearest' });
+            }
+
+            function pickArtist(name) {
+                filters.artist.value = name;
+                setOpen(false);
+                load();
+            }
 
             function api(method, path) {
                 return ApiClient.ajax({ type: method, url: ApiClient.getUrl(API + path), dataType: method === 'GET' ? 'json' : undefined });
@@ -280,7 +322,7 @@
 
             function loadArtists() {
                 return api('GET', 'Artists').then(function (data) {
-                    root.querySelector('#nr-f-artist-list').innerHTML = data.items.map(function (a) { return '<option value="' + esc(a.name) + '">'; }).join('');
+                    artistNames = data.items.map(function (a) { return a.name; });
                     artistIds = artistIndex(data.items);
                 }).catch(function () { /* the filter simply stays empty */ });
             }
@@ -299,7 +341,29 @@
             tabs.unfollowed.addEventListener('click', function () { selectTab('unfollowed'); });
             Object.keys(filters).forEach(function (key) { filters[key].addEventListener('change', load); });
             filters.artist.addEventListener('input', function () {
+                showSuggestions();
                 if (artistOf(filters.artist.value) !== appliedArtistId) load();
+            });
+            filters.artist.addEventListener('focus', showSuggestions);
+            filters.artist.addEventListener('blur', function () { setOpen(false); });
+            filters.artist.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (artistList.hidden) showSuggestions();
+                    moveActive(e.key === 'ArrowDown' ? 1 : -1);
+                } else if (e.key === 'Enter' && activeOption >= 0) {
+                    e.preventDefault();
+                    pickArtist(artistList.querySelectorAll('li')[activeOption].dataset.name);
+                } else if (e.key === 'Escape') {
+                    setOpen(false);
+                }
+            });
+            // mousedown, not click: it runs before the input's blur closes the list.
+            artistList.addEventListener('mousedown', function (e) {
+                var option = e.target.closest('li');
+                if (!option) return;
+                e.preventDefault();
+                pickArtist(option.dataset.name);
             });
             root.querySelector('#nr-f-clear').addEventListener('click', function () {
                 Object.keys(filters).forEach(function (key) { filters[key].value = ''; });

@@ -72,8 +72,8 @@ const STATIC = [
     'form#nr-filters.nr-filters[aria-label class id role]',
     'div.nr-filter[class]',
     'label[for]',
-    'input#nr-f-artist[autocomplete id list placeholder type]',
-    'datalist#nr-f-artist-list[id]',
+    'input#nr-f-artist[aria-autocomplete aria-controls aria-expanded autocomplete id placeholder role type]',
+    'ul#nr-f-artist-list.nr-suggest[aria-label class hidden id role]',
     'div.nr-filter[class]',
     'label[for]',
     'select#nr-f-type[id]',
@@ -165,9 +165,13 @@ const TEMPLATES = [
     ['an empty Archive', () => panelFor(fixture('releases-empty.json'), true), EMPTY],
     ['an empty Want it list', () => panelFor(fixture('releases-empty.json'), false, true), EMPTY],
     ['a list that fails to load', () => loadedInto('nr-panel', () => Promise.reject(new Error('offline'))), EMPTY],
-    // artists.json holds two artists, so two suggestions.
-    ['the suggestion list', () => loadedInto('nr-f-artist-list', artistsAndReleases),
-        ['option[value]', 'option[value]']],
+    // 014: the suggestion list is written when the field takes focus; artists.json holds two artists.
+    ['the suggestion list', async () => {
+        const { document } = loadPageDom('user-view.html', { ApiClient: { ajax: artistsAndReleases } });
+        await settled();
+        document.getElementById('nr-f-artist').listeners.focus[0]();
+        return document.getElementById('nr-f-artist-list').innerHTML;
+    }, ['li#nr-f-artist-0[data-name id role]', 'li#nr-f-artist-1[data-name id role]']],
 ];
 
 for (const [name, markup, expected] of TEMPLATES) {

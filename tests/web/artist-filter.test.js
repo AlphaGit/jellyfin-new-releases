@@ -4,9 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadPageDom, settled, pageSource } = require('./load-page.js');
 
-// 007 US1: the Artist filter is a native suggestion list (`<input list>` + `<datalist>`). The
-// browser does the matching (FR-001), so these tests assert what the page writes into the list
-// and what it asks the server for, never which suggestions a browser would show.
+// 007 US1, reworked by 014: the Artist filter is a styled autocomplete (`role="combobox"` input and a
+// `role="listbox"` list). The page filters the names itself, so these tests assert what it writes into
+// the list when the field takes focus or text and what it asks the server for.
 
 const ARTISTS = {
     items: [
@@ -33,16 +33,39 @@ async function loadView(artists = ARTISTS) {
     return { requests, ...loaded };
 }
 
-/** The `value` of every `<option>` the page wrote into the suggestion list, in order. */
+/** The name of every `<li>` the page wrote into the suggestion list, in order. */
 function suggestions(document) {
     const list = document.getElementById('nr-f-artist-list');
-    return list ? [...list.innerHTML.matchAll(/<option value="([^"]*)">/g)].map(m => m[1]) : [];
+    return list ? [...list.innerHTML.matchAll(/<li [^>]*data-name="([^"]*)"/g)].map(m => m[1]) : [];
+}
+
+/** Focuses the Artist field: fires the `focus` listeners, which open the list. */
+function focus(document) {
+    (document.getElementById('nr-f-artist').listeners.focus || []).forEach(handler => handler());
 }
 
 test('A1: with artists ASP, Aspen and Wasp the suggestion list offers all three names', async () => {
     const { document } = await loadView();
 
+    focus(document);
+
     assert.deepEqual(suggestions(document), ['ASP', 'Aspen', 'Wasp']);
+});
+
+test('014: typing "asp" suggests the names that start with it first, then those that contain it', async () => {
+    const { document } = await loadView();
+
+    await type(document, 'asp');
+
+    assert.deepEqual(suggestions(document), ['ASP', 'Aspen', 'Wasp']);
+});
+
+test('014: typing "pen" suggests only the names that contain it', async () => {
+    const { document } = await loadView();
+
+    await type(document, 'pen');
+
+    assert.deepEqual(suggestions(document), ['Aspen']);
 });
 
 /** Types `text` into the Artist field: sets its value, then fires the `input` listeners the page registered. */
@@ -145,29 +168,29 @@ for (const [text, artists, id] of [
 // SC-001 names a library of 1,000 artists. Every one is offered, and the last one applies like the first.
 const LIBRARY = { items: Array.from({ length: 1000 }, (_, i) => ({ jellyfinId: 'c' + String(i + 1).padStart(31, '0'), name: 'Artist ' + (i + 1) })) };
 
-test('A1, A2: in a library of 1,000 artists every name is suggested, and the last one applies', async () => {
+test('A1, A2: in a library of 1,000 artists the last one is found by its name and applies', async () => {
     const { document, requests } = await loadView(LIBRARY);
     const before = requests.length;
 
     await type(document, 'Artist 1000');
 
     assert.deepEqual([suggestions(document), requests.slice(before)],
-        [LIBRARY.items.map(artist => artist.name), ['GET Plugins/NewReleases/Releases?artistId=c' + '1000'.padStart(31, '0')]]);
+        [['Artist 1000'], ['GET Plugins/NewReleases/Releases?artistId=c' + '1000'.padStart(31, '0')]]);
 });
 
 /** The page source, for the declarations the fake DOM does not model. */
 const PAGE = pageSource('user-view.html');
 
-test('A5: the Artist control is a text input labelled "Artist" and bound to the suggestion list', () => {
-    // Exactly as contracts/user-view.md writes it: `autocomplete="off"` keeps the browser's own history out of the suggestions.
-    assert.equal(/<label for="nr-f-artist">[\s\S]*?<\/datalist>/.exec(PAGE)?.[0],
-        '<label for="nr-f-artist">Artist</label><input id="nr-f-artist" type="text" list="nr-f-artist-list" autocomplete="off" placeholder="All artists"><datalist id="nr-f-artist-list"></datalist>');
+test('A5: the Artist control is a labelled combobox bound to a listbox of suggestions', () => {
+    // `autocomplete="off"` keeps the browser's own history out of the suggestions.
+    assert.equal(/<label for="nr-f-artist">[\s\S]*?<\/ul>/.exec(PAGE)?.[0],
+        '<label for="nr-f-artist">Artist</label><input id="nr-f-artist" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nr-f-artist-list" autocomplete="off" placeholder="All artists"><ul id="nr-f-artist-list" class="nr-suggest" role="listbox" aria-label="Artists" hidden></ul>');
 });
 
-test('A5: the page adds no key handling to the Artist control, so the browser keeps its own', async () => {
+test('014: the Artist control handles the arrow, Enter and Escape keys', async () => {
     const { document } = await loadView();
 
-    assert.deepEqual(Object.keys(document.getElementById('nr-f-artist').listeners).filter(type => type.startsWith('key')), []);
+    assert.ok(document.getElementById('nr-f-artist').listeners.keydown.length > 0);
 });
 
 test('U42: artistIndex maps each name, in lower case, to its jellyfinId', async () => {
@@ -184,7 +207,9 @@ test('U42: artistIndex maps each name, in lower case, to its jellyfinId', async 
 test('U44: a name with markup characters is written into its option escaped', async () => {
     const { document } = await loadView({ items: [{ jellyfinId: 'a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8', name: 'Guns "N" <Roses>' }] });
 
-    assert.equal(document.getElementById('nr-f-artist-list').innerHTML, '<option value="Guns &quot;N&quot; &lt;Roses&gt;">');
+    focus(document);
+
+    assert.equal(document.getElementById('nr-f-artist-list').innerHTML, '<li role="option" id="nr-f-artist-0" data-name="Guns &quot;N&quot; &lt;Roses&gt;">Guns &quot;N&quot; &lt;Roses&gt;</li>');
 });
 
 // With no artist list, nothing is a name: neither a real one nor an inherited object key.
